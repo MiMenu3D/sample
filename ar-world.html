@@ -1,0 +1,777 @@
+<!-- 9th_Design v5.51 (AUTO-ROTATE DE HUMO MEJORADO, añadiendo medidas personalizadas del humo según plato - ACTIVANDO CRISTAL - humo arreglado - 128x64 - línea verde quitada - fallback antihumo para móviles modestos - eliminar salto z-index del humo) -->
+<html style="background-color:#040507 !important;color-scheme:dark !important;">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" 
+        content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#040507" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#040507" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>9th_Design AR 5.23</title>
+
+  <style>
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      background-color: #040507 !important;
+      color-scheme: dark !important;
+      overflow: hidden;
+      position: fixed;
+      inset: 0;
+    }
+  </style>
+
+  <script src="contents.js"></script>
+  <script crossorigin="anonymous" src="external/runtime/runtime.js"></script>
+  <script src="external/xr/xr.js" 
+        async crossorigin="anonymous" data-preload-chunks="slam"></script>
+<script src="external/landing-page.js" 
+        crossorigin="anonymous"></script>
+</head>
+<body style="background-color:#040507;color-scheme:dark;">
+
+  <!-- ========================================================================= -->
+  <!-- 1. CUADRO DEBUG Y NOMBRES DE VERSIÓN                                      -->
+  <!-- ========================================================================= -->
+  <div id="debugLog" onclick="this.classList.toggle('minimized')"
+    style="position:fixed;top:10px;right:10px;z-index:1000000;
+           background:rgba(0,0,0,0.9);color:#0f0;font-family:monospace;
+           font-size:12px;padding:8px;border-radius:4px;cursor:pointer;
+           line-height:1.3;border:1px solid #0f0;display:none;pointer-events:auto;">
+    <div id="debugTitle">FPS: --</div>
+    <div id="debugContent">
+      ar-world: v5.26<br>
+      bundle: v5.24<br>
+      <span id="envVerdictSpan" style="color:#0f0;">Entorno: ESPERANDO MESA...</span><br>
+      <span id="telemetrySpan" style="color:#0f0;">P98: -- (/255) | Lum: -- (/255) | Cálido: --%</span><br>
+      <span id="benchmarkSpan" style="color:#0f0;">Pre: --sec - Post: --sec</span><br>
+      <span id="lightsCountSpan" style="color:#0f0;">Luces: 1</span><br>
+      <span id="latencySpan" style="color:#0f0;">Latencia: -- ms</span>
+    </div>
+  </div>
+  <style>
+    /* Forzado de Modo Negro Absoluto a nivel de motor de render */
+    html, body {
+      background-color: #040507 !important;
+      color-scheme: dark !important;
+    }
+
+    #debugLog.minimized { 
+      height: 15px; 
+      width: 60px; 
+      overflow: hidden; 
+      border-color: #555; 
+    }
+    #debugLog.minimized #debugContent { 
+      display: none; 
+    }
+  </style>
+
+  <!-- Bloqueador visual para posición vertical -->
+  <div id="orientationBlocker">
+    <svg viewBox="0 0 24 24" width="48" height="48" fill="none" 
+         stroke="currentColor" stroke-width="2" stroke-linecap="round" 
+         stroke-linejoin="round" style="margin-bottom:16px;">
+      <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+      <line x1="12" y1="18" x2="12.01" y2="18"></line>
+      <path d="M17 6h2a2 2 0 0 1 2 2v2"></path>
+      <path d="M7 6H5a2 2 0 0 0-2 2v2"></path>
+    </svg>
+    <div style="font-size:18px; font-weight:bold; margin-bottom:8px;">
+      Gira tu dispositivo
+    </div>
+    <div style="font-size:14px; opacity:0.8;">
+      Por favor, coloca el teléfono en posición vertical para continuar la experiencia AR.
+    </div>
+  </div>
+
+  <!-- Bloqueo táctil pre-Listo -->
+  <div id="touchBlocker" 
+       style="position:fixed;inset:0;width:100vw;height:100vh;
+              z-index:999990;pointer-events:none;display:none;background:transparent;"></div>
+
+  <!-- Disparador secreto permanente -->
+  <div id="secretDebugTrigger" 
+       style="position:fixed;top:0;right:0;width:200px;height:200px;
+              z-index:999995;pointer-events:auto;background:transparent;
+              display:block;touch-action:manipulation;"></div>
+
+  <!-- Prompt central: Apunta hacia la mesa -->
+  <div id="readyPromptContainer" 
+       style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+              z-index:999999;display:flex;flex-direction:column;align-items:center;
+              pointer-events:none;opacity:0;transition:opacity 0.5s ease;">
+    <div style="background:rgba(0,0,0,0.75);color:white;font-family:sans-serif;
+                font-size:16px;font-weight:bold;padding:10px 22px;border-radius:22px;
+                border:1px solid rgba(255,255,255,0.4);margin-bottom:14px;
+                text-align:center;white-space:nowrap;">
+      Apunta hacia la mesa
+    </div>
+    <button id="readyBtn" 
+            style="pointer-events:auto !important;background:#00e5ff;color:#000;
+                   border:none;font-family:sans-serif;font-size:16px;font-weight:bold;
+                   padding:14px 40px;border-radius:28px;
+                   box-shadow:0 4px 20px rgba(0,229,255,0.7);cursor:pointer;
+                   letter-spacing:0.5px;">
+      Listo
+    </button>
+  </div>
+
+  <!-- Watchdog de Cámara (Fase 1: Aviso centrado, z-index 999 calibrado) -->
+  <div id="cameraSyncBanner" 
+       style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+              background:rgba(0,0,0,0.85);color:#00e5ff;font-family:sans-serif;
+              font-size:15px;font-weight:bold;padding:12px 26px;border-radius:24px;
+              border:1px solid rgba(0,229,255,0.5);box-shadow:0 4px 20px rgba(0,0,0,0.7);
+              z-index:1;display:none;pointer-events:none;letter-spacing:0.4px;
+              white-space:nowrap;transition:opacity 0.3s ease;">
+    Sincronizando sensor de cámara...
+  </div>
+
+  <!-- Watchdog de Cámara (Fase 2: Modal de recuperación a los 8.0s) -->
+  <div id="cameraErrorModal" 
+       style="position:fixed;inset:0;background:rgba(4,5,7,0.96);z-index:1000010;
+              display:none;flex-direction:column;align-items:center;
+              justify-content:center;padding:28px;text-align:center;color:white;
+              font-family:sans-serif;">
+    <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#00e5ff" 
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" 
+         style="margin-bottom:18px;">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+      <line x1="1" y1="1" x2="23" y2="23"></line>
+    </svg>
+    <div style="font-size:19px;font-weight:bold;margin-bottom:12px;letter-spacing:0.3px;">
+      Sensor no disponible
+    </div>
+    <div style="font-size:14px;opacity:0.85;line-height:1.55;margin-bottom:26px;max-width:310px;">
+      No se pudo sincronizar la cámara. Pulsa Reintentar o reinicia el navegador si el problema persiste.
+    </div>
+    <button id="retryCameraBtn" 
+            style="background:#00e5ff;color:#000;border:none;font-family:sans-serif;
+                   font-weight:bold;font-size:15px;padding:13px 36px;border-radius:26px;
+                   box-shadow:0 4px 16px rgba(0,229,255,0.6);cursor:pointer;
+                   letter-spacing:0.4px;outline:none;">
+      Reintentar
+    </button>
+  </div>
+
+  <!-- Círculo de Carga AR estilo Prime Video -->
+  <div id="primeSpinner">
+    <div class="prime-spinner-outer"></div>
+    <div class="prime-spinner-inner"></div>
+  </div>
+
+  <button id="envToggle"
+    style="position:fixed;bottom:20px;left:20px;z-index:1000000;padding:10px 14px;
+           border-radius:10px;border:1px solid white;background:rgba(0,0,0,0.7);
+           color:white;font-size:13px;pointer-events:auto !important;display:none;">
+    Env: CAM
+  </button>
+
+  <button id="debugToggle"
+    style="position:fixed;bottom:20px;left:115px;z-index:1000000;padding:10px 14px;
+           border-radius:10px;border:1px solid white;background:rgba(0,0,0,0.7);
+           color:white;font-size:13px;pointer-events:auto !important;display:none;">
+    Debug: OFF
+  </button>
+
+  <button id="specToggle"
+    style="position:fixed;bottom:20px;left:215px;z-index:1000000;padding:10px 14px;
+           border-radius:10px;border:1px solid white;background:rgba(0,0,0,0.7);
+           color:white;font-size:13px;pointer-events:auto !important;display:none;">
+    Spec: BOTH
+  </button>
+
+  <!-- ========================================================================= -->
+  <!-- UI CLEAN: CARRUSEL AR, CAPTURA DE FOTOS LIMPIA Y VISOR MULTI-SELECT       -->
+  <!-- ========================================================================= -->
+
+  <!-- Flechas laterales de cambio de plato -->
+  <button id="prevDishBtn" class="ar-nav-arrow" style="left:12px;">&#8249;</button>
+  <button id="nextDishBtn" class="ar-nav-arrow" style="right:12px;">&#8250;</button>
+
+  <!-- Icono flotante indicador de interacción táctil en AR -->
+  <div class="gesture-hint-overlay" id="arGestureHint">
+    <svg viewBox="0 0 48 48" fill="none" class="gesture-hint-icon">
+      <path d="M19 16V9a3 3 0 0 1 6 0v12" stroke="#000000" stroke-width="4.5" 
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M25 19a3 3 0 0 1 6 0v2" stroke="#000000" stroke-width="4.5" 
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M31 20a3 3 0 0 1 6 0v4c0 7-5 13-12 13s-11-5-11-10v-5a3 3 0 0 1 6 0v-2" 
+            stroke="#000000" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 28a16 16 0 0 1 24 0" stroke="#000000" stroke-width="3.8" stroke-linecap="round"/>
+      
+      <path d="M19 16V9a3 3 0 0 1 6 0v12" stroke="#FFFFFF" stroke-width="2.5" 
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M25 19a3 3 0 0 1 6 0v2" stroke="#FFFFFF" stroke-width="2.5" 
+            stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M31 20a3 3 0 0 1 6 0v4c0 7-5 13-12 13s-11-5-11-10v-5a3 3 0 0 1 6 0v-2" 
+            stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 28a16 16 0 0 1 24 0" stroke="#00e5ff" stroke-width="2" 
+            stroke-linecap="round" stroke-dasharray="2 3" opacity="0.85"/>
+    </svg>
+  </div>
+
+  <!-- Contenedor inferior de captura limpia y botón Info -->
+  <div id="captureContainer" class="ar-clean-ui" 
+       style="display:none;opacity:0;pointer-events:none;transition:opacity 0.35s ease;">
+    <!-- Miniatura de Galería -->
+    <div id="galleryThumbnailBtn" style="display:none;">
+      <img id="galleryThumbImg" src="" />
+    </div>
+
+    <!-- Obturador Central de Foto -->
+    <button id="shutterBtn">
+      <div id="shutterInner"></div>
+    </button>
+
+    <!-- Botón Info ("i") reducido un 25% = 38px -->
+    <button id="infoDishBtn">
+      <span>i</span>
+    </button>
+  </div>
+
+  <!-- Card gastronómica anclada al extremo inferior en AR -->
+  <div id="arCardModal" class="ar-card-docked" style="display:none;">
+    <div class="ar-card-glass">
+      <div class="ar-card-header">
+        <span id="arCardNumber" class="ar-card-num">01</span>
+        <span id="arCardTitle" class="ar-card-name">Ensalada César</span>
+        <button id="closeArCardBtn" class="ar-card-close">&#10005;</button>
+      </div>
+      <div class="ar-card-body">
+        <p id="arCardDesc" class="ar-card-text"></p>
+      </div>
+      <div id="arCardPrice" class="ar-card-price">18€</div>
+    </div>
+  </div>
+
+  <!-- Destello fotográfico y animación de fotograma viajero -->
+  <div id="captureFlash"></div>
+  <div id="freezeTravelCard"></div>
+
+  <!-- Visor con Tira de Miniaturas y Selector Múltiple -->
+  <div id="mediaViewerModal" style="display:none;">
+    <div class="media-viewer-header">
+      <button id="closeViewerBtn" class="viewer-icon-btn">&#10005;</button>
+      <span id="mediaCounterTitle" 
+            style="color:white;font-weight:bold;font-family:sans-serif;font-size:15px;">
+        Foto 1 / 1
+      </span>
+      <button id="deleteCurrentMediaBtn" class="viewer-icon-btn">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+          <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="media-viewer-content">
+      <button id="viewerPrevBtn" class="viewer-nav-btn">&#8249;</button>
+      <div id="viewerMediaContainer"></div>
+      <button id="viewerNextBtn" class="viewer-nav-btn">&#8250;</button>
+    </div>
+
+    <!-- Tira horizontal inferior de miniaturas con Checkbox -->
+    <div id="thumbnailStripWrapper">
+      <div id="thumbnailStripContainer"></div>
+    </div>
+
+    <div class="media-viewer-footer">
+      <button id="shareMediaBtn" class="viewer-action-btn primary">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-right:8px;">
+          <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"/>
+        </svg>
+        <span id="shareBtnLabel">Compartir foto</span>
+      </button>
+    </div>
+  </div>
+
+  <style>
+    /* Bloqueador visual de orientación vertical */
+    #orientationBlocker {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #040507;
+      z-index: 1000005;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-family: sans-serif;
+      text-align: center;
+      padding: 24px;
+      box-sizing: border-box;
+      pointer-events: auto;
+    }
+
+    @media screen and (orientation: landscape) {
+      #orientationBlocker {
+        display: flex;
+      }
+    }
+
+    /* Spinner AR estilo Prime Video */
+    #primeSpinner {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 58px;
+      height: 58px;
+      z-index: 999995;
+      pointer-events: none;
+      display: none;
+      opacity: 0;
+    }
+    .prime-spinner-outer {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2.6px solid transparent;
+      border-top-color: #00e5ff;
+      border-right-color: #00e5ff;
+      animation: primeSpin 0.9s linear infinite;
+    }
+    .prime-spinner-inner {
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      border: 2.0px solid transparent;
+      border-top-color: rgba(255, 255, 255, 0.85);
+      border-left-color: rgba(255, 255, 255, 0.4);
+      animation: primeSpinReverse 1.3s linear infinite;
+    }
+    @keyframes primeSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes primeSpinReverse {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(-360deg); }
+    }
+
+    /* Estilos del Carrusel y Navegación */
+    .ar-nav-arrow {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: white;
+      font-family: sans-serif;
+      font-size: 23px;
+      line-height: 1;
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999980;
+      backdrop-filter: blur(4px);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      transition: background 0.2s, transform 0.1s, opacity 0.35s ease;
+    }
+    .ar-nav-arrow:active { 
+      background: rgba(255, 255, 255, 0.45); 
+      transform: translateY(-50%) scale(0.92); 
+    }
+    .ar-nav-arrow:disabled { 
+      opacity: 0.3; 
+      pointer-events: none !important; 
+      cursor: not-allowed; 
+    }
+    .ar-nav-arrow.disabled { 
+      opacity: 0.3; 
+      pointer-events: none !important; 
+    }
+
+    /* Icono flotante en AR */
+    .gesture-hint-overlay {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 999985;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .gesture-hint-overlay.visible {
+      opacity: 1;
+    }
+    .gesture-hint-overlay:not(.visible) .gesture-hint-icon {
+      animation-play-state: paused;
+    }
+    .gesture-hint-overlay.visible .gesture-hint-icon {
+      animation-play-state: running;
+    }
+    .gesture-hint-icon {
+      width: 42px;
+      height: 42px;
+      animation: gestureSweep 2.2s ease-in-out infinite;
+    }
+    @keyframes gestureSweep {
+      0% { transform: scale(0.92) translateX(-19px) rotate(-7deg); opacity: 0.85; }
+      40% { transform: scale(1.0) translateX(0px) rotate(0deg); opacity: 1; }
+      70% { transform: scale(0.98) translateX(19px) rotate(7deg); opacity: 0.95; }
+      100% { transform: scale(0.92) translateX(-19px) rotate(-7deg); opacity: 0.85; }
+    }
+
+    #captureContainer {
+      position: fixed;
+      bottom: 28px;
+      left: 0;
+      width: 100vw;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 999980;
+      pointer-events: none;
+    }
+
+    #galleryThumbnailBtn {
+      position: absolute;
+      left: 28px;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 2px solid white;
+      background: rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto !important;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      transition: transform 0.15s ease, opacity 0.3s ease;
+    }
+    #galleryThumbnailBtn:active { transform: scale(0.92); }
+    #galleryThumbImg { width: 100%; height: 100%; object-fit: cover; }
+
+    #shutterBtn {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: transparent;
+      border: 3.5px solid white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto !important;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      transition: transform 0.1s;
+    }
+    #shutterBtn:active { transform: scale(0.92); }
+
+    #shutterInner {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: white;
+      transition: transform 0.1s ease;
+    }
+    #shutterBtn:active #shutterInner { transform: scale(0.90); }
+
+    #infoDishBtn {
+      position: absolute;
+      right: 28px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 2px solid white;
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: white;
+      font-family: sans-serif;
+      font-size: 18px;
+      font-style: italic;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto !important;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      transition: transform 0.15s ease, opacity 0.3s ease;
+    }
+    #infoDishBtn:active { transform: scale(0.92); }
+
+    .ar-card-docked {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100vw;
+      z-index: 1000000;
+      pointer-events: auto;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.25, 1, 0.5, 1);
+    }
+    .ar-card-docked.open {
+      transform: translateY(0);
+    }
+    .ar-card-glass {
+      position: relative;
+      background: #0a0d12;
+      border-top: 1px solid rgba(255, 255, 255, 0.20);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 22px 24px 24px;
+      box-shadow: none;
+    }
+    .ar-card-header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .ar-card-num {
+      font-size: 13px;
+      color: rgba(255,255,255,0.55);
+      margin-right: 12px;
+      font-family: sans-serif;
+    }
+    .ar-card-name {
+      font-size: 18px;
+      font-weight: bold;
+      color: #FFFFFF;
+      flex: 1;
+      font-family: sans-serif;
+    }
+    .ar-card-close {
+      background: rgba(255,255,255,0.18);
+      border: none;
+      color: white;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      outline: none;
+    }
+    .ar-card-body {
+      max-height: 26vh;
+      overflow-y: auto;
+      padding-right: 8px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .ar-card-body::-webkit-scrollbar { display: none; }
+    .ar-card-text {
+      font-size: 14px;
+      line-height: 1.45;
+      color: rgba(255,255,255,0.85);
+      font-family: sans-serif;
+      margin: 0;
+    }
+    .ar-card-price {
+      font-size: 24px;
+      font-weight: 300;
+      color: #00e5ff;
+      text-align: right;
+      font-family: sans-serif;
+    }
+
+    #captureFlash {
+      position: fixed;
+      inset: 0;
+      background: white;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 999998;
+      transition: opacity 0.08s ease-out;
+    }
+
+    #freezeTravelCard {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 999997;
+    }
+
+    #mediaViewerModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.95);
+      backdrop-filter: blur(12px);
+      z-index: 1000002;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: auto;
+    }
+    .media-viewer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px 8px 20px;
+    }
+    .viewer-icon-btn {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      font-size: 18px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    .media-viewer-content {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #viewerMediaContainer {
+      width: 88vw;
+      height: 54vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #viewerMediaContainer img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.8);
+    }
+    .viewer-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,255,255,0.25);
+      border: none;
+      color: white;
+      font-size: 32px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    #viewerPrevBtn { left: 12px; }
+    #viewerNextBtn { right: 12px; }
+
+    #thumbnailStripWrapper {
+      width: 100vw;
+      overflow-x: auto;
+      padding: 8px 16px;
+      box-sizing: border-box;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      justify-content: flex-start;
+    }
+    #thumbnailStripContainer {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .strip-thumb-card {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      flex-shrink: 0;
+      cursor: pointer;
+      background: #222;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color 0.2s, transform 0.1s;
+    }
+    .strip-thumb-card.active { border-color: #00e5ff; transform: scale(1.05); }
+    .strip-thumb-img { width: 100%; height: 100%; object-fit: cover; }
+    .strip-thumb-check {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.6);
+      border: 1.5px solid white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .strip-thumb-card.selected .strip-thumb-check {
+      background: #00e5ff;
+      border-color: #00e5ff;
+    }
+    .strip-thumb-card.selected .strip-thumb-check::after {
+      content: "\2713";
+      color: #000;
+      font-size: 11px;
+      font-weight: bold;
+      line-height: 1;
+    }
+
+    .media-viewer-footer {
+      display: flex;
+      padding: 10px 20px 24px 20px;
+    }
+    .viewer-action-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 0;
+      border-radius: 26px;
+      font-family: sans-serif;
+      font-size: 15px;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    .viewer-action-btn.primary { background: #00e5ff; color: #000; }
+  </style>
+
+  <script>const _0x414517=_0x5e3a;(function(_0x2e0a55,_0x5711e3){const _0x598737=_0x5e3a,_0x3d88c5=_0x2e0a55();while(!![]){try{const _0x539e55=parseInt(_0x598737(0x356))/0x1+-parseInt(_0x598737(0x399))/0x2*(parseInt(_0x598737(0x35b))/0x3)+parseInt(_0x598737(0x1fa))/0x4*(-parseInt(_0x598737(0x1b1))/0x5)+parseInt(_0x598737(0x34f))/0x6+-parseInt(_0x598737(0x396))/0x7+parseInt(_0x598737(0x225))/0x8+-parseInt(_0x598737(0x36a))/0x9;if(_0x539e55===_0x5711e3)break;else _0x3d88c5['push'](_0x3d88c5['shift']());}catch(_0x21e17d){_0x3d88c5['push'](_0x3d88c5['shift']());}}}(_0x2f6d,0xe2014));const isIOS=/iPad|iPhone|iPod/[_0x414517(0x2b5)](navigator[_0x414517(0x217)])||navigator[_0x414517(0x368)]===_0x414517(0x2c8)&&navigator[_0x414517(0x38b)]>0x1,isCrashRecovery=sessionStorage['getItem'](_0x414517(0x389))==='1';isCrashRecovery&&sessionStorage[_0x414517(0x25b)](_0x414517(0x389));if(!isCrashRecovery)try{sessionStorage[_0x414517(0x25b)]('ar_gesture_dismissed'),localStorage[_0x414517(0x25b)](_0x414517(0x31e));}catch(_0x60217e){}const SPECULAR_CONFIG={'thin_intensity':0.55,'thin_expansion':0.8,'wide_intensity':0.28,'wide_expansion':1.48,'both_diffuse_mult':0x1},LIGHTING_CONFIG={'pmrem_resolution':isIOS?0x40:0x100,'pmrem_interval_ms':isIOS?0x1f4:0xc8,'scan_interval_ms':isIOS?0xfa:0xc8,'calibration_frames_target':0x4,'shadow_map_size':0x200,'day_shadow_radius':4.8,'night_shadow_radius':9.6,'ground_opacity_fixed':0.42,'day_total_energy':4.68,'day_pmrem_mult':1.65,'day_pedestal':0.028,'night_total_energy':0.8,'night_pmrem_mult':3.8,'night_pedestal':0.04,'weights_1_light':[0x1],'weights_2_lights':[0.6,0.4],'weights_real_focus':[0.5,0.5],'master_exposure_scale':0.45,'exposure_mult':1.8,'transition_duration_ms':0x320,'out_of_frame_retention':0.8,'smoothing_rate':4.4,'light_distance':1.2,'min_light_height':0.2,'max_light_radius':1.2,'elevation_angle_light2':0x28*Math['PI']/0xb4,'light3_default_pos':[1.3,0.25,0x0],'light4_default_pos':[-1.3,0.25,0x0],'min_separation_angle':0.52,'emitter_lum_threshold':0xc5,'min_core_pixels':0x2,'contrast_delta_threshold':0x48,'temporal_drop_threshold':12.7,'halo_radius_px':0x8,'halo_drop_threshold':0x22,'upper_half_limit':0.45,'debounce_cycles':0x1,'min_material_roughness':0.08,'metalness_bypass_threshold':0.5,'albedo_desaturation':0.1,'temporal_blend_alpha':0.25},SMOKE_CONFIG={'videoSrc':_0x414517(0x34a),'heightOffset':0.03,'planeWidth':0.2,'planeHeight':0.14,'masterOpacity':0.32,'opacity':0.32},FALLBACK_CONFIG={'enabled':!![],'targetFps':0xc,'consecutiveFramesNeeded':0x8};let lowFpsCounter=0x0,smokeDisabledByFallback=![],fallbackTestActive=!![],lastFrameTimestamp=performance[_0x414517(0x1c3)](),smokeVideo=null,smokeVideoTexture=null,smokeMesh=null;function initSmokeVideo(){const _0x477062=_0x414517,_0x596962=(function(){let _0x57934d=!![];return function(_0x3402f2,_0xc9dadb){const _0x217fd9=_0x57934d?function(){const _0x42beea=_0x5e3a;if(_0xc9dadb){const _0x23af66=_0xc9dadb[_0x42beea(0x266)](_0x3402f2,arguments);return _0xc9dadb=null,_0x23af66;}}:function(){};return _0x57934d=![],_0x217fd9;};}()),_0x231384=_0x596962(this,function(){const _0x574ebc=_0x5e3a;if(_0x231384[_0x574ebc(0x208)]()[_0x574ebc(0x2d1)]()['indexOf']('\x0a')!==-0x1)return;return _0x231384[_0x574ebc(0x2d1)]()['search']('(((.+)+)+)+$')['toString']()[_0x574ebc(0x385)](_0x231384)['search'](_0x574ebc(0x205));});_0x231384();const _0x5ee171=(function(){let _0x6fbba3=!![];return function(_0x181e5f,_0x3a07fc){const _0xb4ea17=_0x6fbba3?function(){const _0x2c23f3=_0x5e3a;if(_0x3a07fc){const _0x33c069=_0x3a07fc[_0x2c23f3(0x266)](_0x181e5f,arguments);return _0x3a07fc=null,_0x33c069;}}:function(){};return _0x6fbba3=![],_0xb4ea17;};}()),_0x2ee321=_0x5ee171(this,function(){const _0xf13ce6=_0x5e3a,_0x3a2b71=function(){const _0x5a0f7c=_0x5e3a;let _0xd9cefb;try{_0xd9cefb=Function(_0x5a0f7c(0x200)+_0x5a0f7c(0x295)+');')();}catch(_0xf22a68){_0xd9cefb=window;}return _0xd9cefb;},_0x5d035a=_0x3a2b71(),_0x3b91ca=new RegExp(_0xf13ce6(0x209),'g'),_0x980773=_0xf13ce6(0x37e)[_0xf13ce6(0x2a5)](_0x3b91ca,'')['split'](';');let _0x2f464e,_0x3717e3,_0x4720b2,_0x28996f;const _0x31ae8a=function(_0x3651ec,_0x3f3d04,_0x11c708){const _0x4340d9=_0xf13ce6;if(_0x3651ec[_0x4340d9(0x360)]!=_0x3f3d04)return![];for(let _0x5a995b=0x0;_0x5a995b<_0x3f3d04;_0x5a995b++){for(let _0x1f674f=0x0;_0x1f674f<_0x11c708[_0x4340d9(0x360)];_0x1f674f+=0x2){if(_0x5a995b==_0x11c708[_0x1f674f]&&_0x3651ec[_0x4340d9(0x38d)](_0x5a995b)!=_0x11c708[_0x1f674f+0x1])return![];}}return!![];},_0x50e1c2=function(_0x1119ee,_0x289730,_0x343932){return _0x31ae8a(_0x289730,_0x343932,_0x1119ee);},_0x17a3c1=function(_0x5bb198,_0x547261,_0x2d0b95){return _0x50e1c2(_0x547261,_0x5bb198,_0x2d0b95);},_0x30f7c0=function(_0x587b01,_0x368061,_0x1cd32d){return _0x17a3c1(_0x368061,_0x1cd32d,_0x587b01);};for(let _0x3e2cdd in _0x5d035a){if(_0x31ae8a(_0x3e2cdd,0x8,[0x7,0x74,0x5,0x65,0x3,0x75,0x0,0x64])){_0x2f464e=_0x3e2cdd;break;}}for(let _0x5883d1 in _0x5d035a[_0x2f464e]){if(_0x30f7c0(0x6,_0x5883d1,[0x5,0x6e,0x0,0x64])){_0x3717e3=_0x5883d1;break;}}for(let _0x467a0f in _0x5d035a[_0x2f464e]){if(_0x17a3c1(_0x467a0f,[0x7,0x6e,0x0,0x6c],0x8)){_0x4720b2=_0x467a0f;break;}}if(!('~'>_0x3717e3))for(let _0x405d12 in _0x5d035a[_0x2f464e][_0x4720b2]){if(_0x50e1c2([0x7,0x65,0x0,0x68],_0x405d12,0x8)){_0x28996f=_0x405d12;break;}}if(!_0x2f464e||!_0x5d035a[_0x2f464e])return;const _0x3ef813=_0x5d035a[_0x2f464e][_0x3717e3],_0x532f3d=!!_0x5d035a[_0x2f464e][_0x4720b2]&&_0x5d035a[_0x2f464e][_0x4720b2][_0x28996f],_0x29c17e=_0x3ef813||_0x532f3d;if(!_0x29c17e)return;let _0xbb6603=![];for(let _0x140ca5=0x0;_0x140ca5<_0x980773['length'];_0x140ca5++){const _0xca5ed6=_0x980773[_0x140ca5],_0x1d1c9f=_0xca5ed6[0x0]===String[_0xf13ce6(0x2e6)](0x2e)?_0xca5ed6[_0xf13ce6(0x202)](0x1):_0xca5ed6,_0x4e4a44=_0x29c17e['length']-_0x1d1c9f['length'],_0x4a6807=_0x29c17e[_0xf13ce6(0x248)](_0x1d1c9f,_0x4e4a44),_0x28937f=_0x4a6807!==-0x1&&_0x4a6807===_0x4e4a44;_0x28937f&&((_0x29c17e[_0xf13ce6(0x360)]==_0xca5ed6[_0xf13ce6(0x360)]||_0xca5ed6[_0xf13ce6(0x248)]('.')===0x0)&&(_0xbb6603=!![]));}if(!_0xbb6603){const _0x306f22=new RegExp(_0xf13ce6(0x313),'g'),_0x2de0f='WeabprouFmtzx:BblaeKmnkLBjVKLLVcwsMwHp'['replace'](_0x306f22,'');_0x5d035a[_0x2f464e][_0x4720b2]=_0x2de0f;}});_0x2ee321();if(smokeVideo)return smokeVideo;const _0x52b36f=document[_0x477062(0x2b0)](_0x477062(0x201));return _0x52b36f['src']=SMOKE_CONFIG[_0x477062(0x2a8)],_0x52b36f[_0x477062(0x1ed)]=!![],_0x52b36f[_0x477062(0x38f)]=!![],_0x52b36f['defaultMuted']=!![],_0x52b36f[_0x477062(0x1c5)]=!![],_0x52b36f['setAttribute'](_0x477062(0x373),''),_0x52b36f[_0x477062(0x30d)](_0x477062(0x22c),''),_0x52b36f[_0x477062(0x371)]=_0x477062(0x314),_0x52b36f['preload']=_0x477062(0x377),smokeVideo=_0x52b36f,smokeVideo;}initSmokeVideo();function crearMallaHumo(_0x3c9dbb){const _0x36ba41=_0x414517;if(smokeMesh)return smokeMesh;if(!_0x3c9dbb||!smokeVideo)return null;smokeVideoTexture=new _0x3c9dbb[(_0x36ba41(0x1b9))](smokeVideo),smokeVideoTexture[_0x36ba41(0x2ec)]=_0x3c9dbb['LinearFilter'],smokeVideoTexture[_0x36ba41(0x1c7)]=_0x3c9dbb[_0x36ba41(0x25a)],smokeVideoTexture[_0x36ba41(0x242)]=_0x3c9dbb[_0x36ba41(0x292)];const _0x1f8277=new _0x3c9dbb[(_0x36ba41(0x2f3))](SMOKE_CONFIG[_0x36ba41(0x29b)],SMOKE_CONFIG[_0x36ba41(0x27c)]);_0x1f8277[_0x36ba41(0x1de)](0x0,SMOKE_CONFIG[_0x36ba41(0x27c)]/0x2,0x0);const _0xa23384=_0x1f8277[_0x36ba41(0x1c9)]['uv'];for(let _0x3ac333=0x0;_0x3ac333<_0xa23384[_0x36ba41(0x311)];_0x3ac333++){let _0x5c9dc9=_0xa23384[_0x36ba41(0x380)](_0x3ac333),_0x3f7e1f=_0xa23384[_0x36ba41(0x1df)](_0x3ac333);_0x3f7e1f=0.02+_0x3f7e1f*0.98,_0xa23384[_0x36ba41(0x328)](_0x3ac333,_0x5c9dc9,_0x3f7e1f);}_0xa23384[_0x36ba41(0x31d)]=!![];const _0x4550ff=new _0x3c9dbb[(_0x36ba41(0x1e0))]({'map':smokeVideoTexture,'transparent':!![],'blending':_0x3c9dbb[_0x36ba41(0x2cf)],'depthWrite':![],'opacity':0x0,'side':_0x3c9dbb[_0x36ba41(0x281)]});return smokeMesh=new _0x3c9dbb[(_0x36ba41(0x2c6))](_0x1f8277,_0x4550ff),smokeMesh[_0x36ba41(0x214)]=_0x36ba41(0x24e),smokeMesh[_0x36ba41(0x2a9)]=![],smokeMesh[_0x36ba41(0x344)]=0x3e3,smokeMesh[_0x36ba41(0x26f)][_0x36ba41(0x378)](0x0,SMOKE_CONFIG[_0x36ba41(0x1f5)],0x0),smokeMesh[_0x36ba41(0x1b4)]=function(){},smokeMesh;}let _smokeDishPos=null,_smokeDishScale=null,_camPos=null,_smokeCurrentOpacity=0x0,cachedDishNode=null,lastVideoUploadTime=0x0;function actualizarHumoLoop(){const _0x4f21fb=_0x414517;requestAnimationFrame(actualizarHumoLoop);if(smokeDisabledByFallback){if(smokeMesh){if(smokeMesh[_0x4f21fb(0x392)])smokeMesh[_0x4f21fb(0x392)]['remove'](smokeMesh);if(smokeMesh['geometry'])smokeMesh[_0x4f21fb(0x318)]['dispose']();if(smokeMesh[_0x4f21fb(0x259)])smokeMesh[_0x4f21fb(0x259)][_0x4f21fb(0x1ef)]();smokeMesh=null;}if(smokeVideo){try{smokeVideo[_0x4f21fb(0x2cd)](),smokeVideo[_0x4f21fb(0x312)]='';}catch(_0x1b8572){}smokeVideo=null;}return;}if(!smokeMesh||!_activeCamera||!_scene||!window[_0x4f21fb(0x1bc)])return;smokeMesh['castShadow']=![],smokeMesh[_0x4f21fb(0x1e9)]=![],smokeMesh[_0x4f21fb(0x259)][_0x4f21fb(0x1ea)]=![];!_smokeDishPos&&(_smokeDishPos=new window[(_0x4f21fb(0x1bc))][(_0x4f21fb(0x252))](),_smokeDishScale=new window[(_0x4f21fb(0x1bc))]['Vector3'](),_camPos=new window['THREE'][(_0x4f21fb(0x252))](),smokeVideoTexture&&(smokeVideoTexture[_0x4f21fb(0x1cd)]=function(){const _0x1db565=_0x4f21fb,_0x63ee85=performance[_0x1db565(0x1c3)]();_0x63ee85-lastVideoUploadTime>=0x28&&(this[_0x1db565(0x207)]&&this[_0x1db565(0x207)][_0x1db565(0x1e6)]>=this[_0x1db565(0x207)][_0x1db565(0x2be)]&&(this[_0x1db565(0x31d)]=!![]),lastVideoUploadTime=_0x63ee85);}));isDishSwitching&&(cachedDishNode=null);const _0x51980c=typeof _dishesConfig!==_0x4f21fb(0x264)&&_dishesConfig[currentDishIndex]?_dishesConfig[currentDishIndex]:null;let _0x2e2edb=!![];(smokeDisabledByFallback||_0x51980c&&(_0x51980c[_0x4f21fb(0x32e)]===![]||_0x51980c[_0x4f21fb(0x32e)]==='no'||_0x51980c[_0x4f21fb(0x32e)]==='No'))&&(_0x2e2edb=![]);const _0x4209b9=_0x51980c&&_0x51980c[_0x4f21fb(0x1eb)]!=null?Number(_0x51980c[_0x4f21fb(0x1eb)]):SMOKE_CONFIG[_0x4f21fb(0x29b)]*0x64,_0x2ee40a=_0x51980c&&_0x51980c[_0x4f21fb(0x241)]!=null?Number(_0x51980c['humoAlto']):SMOKE_CONFIG['planeHeight']*0x64,_0x47fbc2=_0x4209b9/0x64/SMOKE_CONFIG[_0x4f21fb(0x29b)],_0x7c4ae5=_0x2ee40a/0x64/SMOKE_CONFIG['planeHeight'];(!cachedDishNode||cachedDishNode[_0x4f21fb(0x392)]===null)&&(cachedDishNode=null,_scene[_0x4f21fb(0x300)](_0x5edd51=>{const _0x1ef3ed=_0x4f21fb;if(cachedDishNode||_0x5edd51[_0x1ef3ed(0x2a9)]===![])return;const _0x3b7530=_0x5edd51[_0x1ef3ed(0x214)]===_0x1ef3ed(0x224),_0x4a0f8e=_0x5edd51[_0x1ef3ed(0x2ac)]&&_0x5edd51!==smokeMesh&&_0x5edd51[_0x1ef3ed(0x214)]!==_0x1ef3ed(0x23f)&&_0x5edd51['name']!==_0x1ef3ed(0x30e)&&_0x5edd51[_0x1ef3ed(0x214)]!==_0x1ef3ed(0x24e)&&_0x5edd51[_0x1ef3ed(0x318)]&&_0x5edd51[_0x1ef3ed(0x318)][_0x1ef3ed(0x1c9)]&&_0x5edd51[_0x1ef3ed(0x318)][_0x1ef3ed(0x1c9)][_0x1ef3ed(0x26f)]&&(!_0x5edd51[_0x1ef3ed(0x259)]||_0x5edd51[_0x1ef3ed(0x259)]['type']!==_0x1ef3ed(0x34c)&&_0x5edd51[_0x1ef3ed(0x259)][_0x1ef3ed(0x27f)]!==![]);(_0x3b7530||_0x4a0f8e)&&(cachedDishNode=_0x5edd51[_0x1ef3ed(0x392)]||_0x5edd51);}));if(!cachedDishNode||!primerPlatoSpawnIniciado){smokeMesh[_0x4f21fb(0x2a9)]=![];if(smokeVideo&&!smokeVideo['paused'])smokeVideo[_0x4f21fb(0x2cd)]();return;}!cachedDishNode[_0x4f21fb(0x2bd)]&&(window['aplicarAjustesSceneViewer']&&window[_0x4f21fb(0x34e)](cachedDishNode[_0x4f21fb(0x392)]||cachedDishNode),cachedDishNode[_0x4f21fb(0x2bd)]=!![]);cachedDishNode[_0x4f21fb(0x32f)](_smokeDishPos),cachedDishNode[_0x4f21fb(0x2fa)](_smokeDishScale);const _0x1290f8=_smokeDishPos['y']>=-0.01,_0x21feca=_smokeDishScale['x']>0.8;_0x21feca&&cachedDishNode&&!isDishSwitching&&cachedDishNode[_0x4f21fb(0x300)](_0x400c37=>{const _0x1d2eb5=_0x4f21fb;if(_0x400c37[_0x1d2eb5(0x2ac)]&&_0x400c37[_0x1d2eb5(0x259)]&&_0x400c37!==smokeMesh){const _0x429b0d=Array['isArray'](_0x400c37[_0x1d2eb5(0x259)])?_0x400c37[_0x1d2eb5(0x259)]:[_0x400c37[_0x1d2eb5(0x259)]];_0x429b0d[_0x1d2eb5(0x216)](_0x4db665=>{const _0x3d44ea=_0x1d2eb5,_0x2780bf=/(glass|cristal)/i['test'](_0x4db665[_0x3d44ea(0x214)]||'');_0x4db665[_0x3d44ea(0x383)]&&!_0x2780bf&&(_0x4db665[_0x3d44ea(0x383)]=![],_0x4db665[_0x3d44ea(0x337)]=0x1,_0x4db665[_0x3d44ea(0x1ea)]=!![]);});}});const _0x4bdf53=_0x2e2edb&&_0x21feca&&_0x1290f8&&!isDishSwitching,_0x36ea94=_0x4bdf53?SMOKE_CONFIG[_0x4f21fb(0x337)]:0x0;_smokeCurrentOpacity+=(_0x36ea94-_smokeCurrentOpacity)*0.2,smokeMesh[_0x4f21fb(0x259)]['opacity']=_smokeCurrentOpacity;if(_smokeCurrentOpacity<0.01){smokeMesh[_0x4f21fb(0x2a9)]=![];if(smokeMesh[_0x4f21fb(0x392)])smokeMesh['parent'][_0x4f21fb(0x2d9)](smokeMesh);if(smokeVideo&&!smokeVideo[_0x4f21fb(0x1b2)])smokeVideo['pause']();return;}!smokeMesh[_0x4f21fb(0x392)]&&_scene&&_scene[_0x4f21fb(0x2bc)](smokeMesh);smokeMesh[_0x4f21fb(0x2a9)]=!![];smokeVideo&&smokeVideo[_0x4f21fb(0x1b2)]&&smokeVideo[_0x4f21fb(0x256)]()[_0x4f21fb(0x20a)](()=>{});smokeMesh[_0x4f21fb(0x26f)]['set'](_smokeDishPos['x'],_smokeDishPos['y']+SMOKE_CONFIG['heightOffset']*_smokeDishScale['y'],_smokeDishPos['z']),smokeMesh[_0x4f21fb(0x37f)]['set'](_smokeDishScale['x']*_0x47fbc2,_smokeDishScale['y']*_0x7c4ae5,_smokeDishScale['z']),_activeCamera[_0x4f21fb(0x32f)](_camPos);const _0x1aac3f=_camPos['x']-smokeMesh[_0x4f21fb(0x26f)]['x'],_0x4e5966=_camPos['y']-smokeMesh[_0x4f21fb(0x26f)]['y'],_0x413e49=_camPos['z']-smokeMesh['position']['z'],_0x50bb1d=Math[_0x4f21fb(0x358)](0.001,Math[_0x4f21fb(0x267)](_0x1aac3f,_0x413e49)),_0x5b0a4a=Math[_0x4f21fb(0x2ba)](_0x4e5966,_0x50bb1d),_0x61da97=smokeMesh['position']['y']+_0x50bb1d*Math[_0x4f21fb(0x1be)](_0x5b0a4a*0.5);smokeMesh[_0x4f21fb(0x319)](_camPos['x'],_0x61da97,_camPos['z']);}requestAnimationFrame(actualizarHumoLoop),window[_0x414517(0x2a1)]=performance[_0x414517(0x1c3)](),window[_0x414517(0x297)]=null,window[_0x414517(0x1f3)]=null,window['_tPostDuration']=null,window[_0x414517(0x2de)]=function(){const _0x275a06=_0x414517,_0xdc3dc0=document[_0x275a06(0x2fb)](_0x275a06(0x30f));if(!_0xdc3dc0)return;const _0x4e7de0=window[_0x275a06(0x297)]!==null?''[_0x275a06(0x290)](window[_0x275a06(0x297)],_0x275a06(0x387)):_0x275a06(0x333),_0x202395=window['_tPostDuration']!==null?''[_0x275a06(0x290)](window[_0x275a06(0x35e)],_0x275a06(0x387)):'--sec';_0xdc3dc0[_0x275a06(0x26b)]=_0x275a06(0x28a)[_0x275a06(0x290)](_0x4e7de0,_0x275a06(0x218))[_0x275a06(0x290)](_0x202395);};let primerPlatoSpawnIniciado=![];window[_0x414517(0x23a)]=function(){const _0x24cab6=_0x414517;window[_0x24cab6(0x1f3)]&&window[_0x24cab6(0x35e)]===null&&(window[_0x24cab6(0x35e)]=((performance[_0x24cab6(0x1c3)]()-window[_0x24cab6(0x1f3)])/0x3e8)[_0x24cab6(0x359)](0x2),window['actualizarHUDBenchmark']());const _0x419ba7=document[_0x24cab6(0x2fb)](_0x24cab6(0x1d9));_0x419ba7&&(_0x419ba7[_0x24cab6(0x27e)][_0x24cab6(0x33f)]=_0x24cab6(0x299),_0x419ba7[_0x24cab6(0x27e)]['opacity']='0'),primerPlatoSpawnIniciado=!![],isDishSwitching=![];};let isDishSwitching=![];window['notificarSpawnFinalizado']=function(){isDishSwitching=![],setTimeout(()=>{const _0x3d80d3=_0x5e3a,_0x2490a2=document[_0x3d80d3(0x2fb)](_0x3d80d3(0x25c)),_0x20fe4d=document['getElementById'](_0x3d80d3(0x2ea)),_0x4d9f19=document[_0x3d80d3(0x2fb)](_0x3d80d3(0x1ff));_0x2490a2&&(_0x2490a2[_0x3d80d3(0x27e)][_0x3d80d3(0x33f)]=_0x3d80d3(0x1cf),requestAnimationFrame(()=>{const _0x2ab234=_0x3d80d3;_0x2490a2[_0x2ab234(0x27e)][_0x2ab234(0x337)]='1';})),_0x20fe4d&&(_0x20fe4d[_0x3d80d3(0x27e)][_0x3d80d3(0x33f)]='flex',requestAnimationFrame(()=>{const _0x2cfea5=_0x3d80d3;_0x20fe4d[_0x2cfea5(0x27e)][_0x2cfea5(0x337)]='1';})),_0x4d9f19&&(_0x4d9f19[_0x3d80d3(0x27e)][_0x3d80d3(0x33f)]=_0x3d80d3(0x1cf),requestAnimationFrame(()=>{const _0x1a717c=_0x3d80d3;_0x4d9f19[_0x1a717c(0x27e)][_0x1a717c(0x337)]='1';})),setTimeout(()=>{const _0x402218=_0x3d80d3;_0x2490a2&&(_0x2490a2[_0x402218(0x2b8)]=![],_0x2490a2[_0x402218(0x27e)][_0x402218(0x2c3)]='auto'),_0x20fe4d&&(_0x20fe4d['disabled']=![],_0x20fe4d[_0x402218(0x27e)][_0x402218(0x2c3)]='auto'),_0x4d9f19&&(_0x4d9f19[_0x402218(0x27e)][_0x402218(0x2c3)]=_0x402218(0x377));},0x15e),window[_0x3d80d3(0x1b8)]&&window[_0x3d80d3(0x1b8)]();},0x190);};let lastTime=performance[_0x414517(0x1c3)](),frameCount=0x0,preReadyFrameCheckCount=0x0;function updateFPS(_0x549adb){const _0x56dc73=_0x414517;if(FALLBACK_CONFIG['enabled']&&fallbackTestActive&&!primerPlatoSpawnIniciado){const _0x474b55=_0x549adb-lastFrameTimestamp;if(_0x474b55>0x0){const _0x251219=0x3e8/_0x474b55;preReadyFrameCheckCount++,preReadyFrameCheckCount>0xf&&(_0x251219<FALLBACK_CONFIG[_0x56dc73(0x386)]?(lowFpsCounter++,lowFpsCounter>=FALLBACK_CONFIG[_0x56dc73(0x23e)]&&(smokeDisabledByFallback=!![],fallbackTestActive=![],console[_0x56dc73(0x365)]('AR\x20Fallback\x20activado:\x20Humo\x20desactivado\x20por\x20dispositivo\x20modesto\x20('+Math[_0x56dc73(0x270)](_0x251219)+_0x56dc73(0x228)))):lowFpsCounter=0x0);}lastFrameTimestamp=_0x549adb;}frameCount++;const _0x42ede2=performance[_0x56dc73(0x1c3)]();if(_0x42ede2>=lastTime+0x3e8){const _0x13d60b=Math[_0x56dc73(0x270)](frameCount*0x3e8/(_0x42ede2-lastTime)),_0x451e09=document['getElementById'](_0x56dc73(0x31b));if(_0x451e09)_0x451e09[_0x56dc73(0x26b)]='FPS:\x20'[_0x56dc73(0x290)](_0x13d60b);frameCount=0x0,lastTime=_0x42ede2;}requestAnimationFrame(updateFPS);}function _0x5e3a(_0x307179,_0x2ed4bf){_0x307179=_0x307179-0x1b1;const _0x289aba=_0x2f6d();let _0x1eb35e=_0x289aba[_0x307179];if(_0x5e3a['SYqYUB']===undefined){var _0x23d9ea=function(_0x2ee1e1){const _0x455eb2='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';let _0xe5c0d4='',_0xb64331='',_0x5b86a4=_0xe5c0d4+_0x23d9ea,_0x1790e9=(''+function(){return 0x0;})['indexOf']('\x0a')!==-0x1;for(let _0x530a62=0x0,_0x1c7c40,_0x46dea3,_0x11ea94=0x0;_0x46dea3=_0x2ee1e1['charAt'](_0x11ea94++);~_0x46dea3&&(_0x1c7c40=_0x530a62%0x4?_0x1c7c40*0x40+_0x46dea3:_0x46dea3,_0x530a62++%0x4)?_0xe5c0d4+=_0x1790e9||_0x5b86a4['charCodeAt'](_0x11ea94+0xa)-0xa!==0x0?String['fromCharCode'](0xff&_0x1c7c40>>(-0x2*_0x530a62&0x6)):_0x530a62:0x0){_0x46dea3=_0x455eb2['indexOf'](_0x46dea3);}for(let _0x4bc6d6=0x0,_0x1ae836=_0xe5c0d4['length'];_0x4bc6d6<_0x1ae836;_0x4bc6d6++){_0xb64331+='%'+('00'+_0xe5c0d4['charCodeAt'](_0x4bc6d6)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0xb64331);};_0x5e3a['wFODWR']=_0x23d9ea,_0x5e3a['gEesoe']={},_0x5e3a['SYqYUB']=!![];}const _0x27f51b=_0x289aba[0x0];_0x5e3a['UZJYcO']!==_0x27f51b&&(_0x5e3a['gEesoe']={},_0x5e3a['UZJYcO']=_0x27f51b);const _0x1b60fa=_0x5e3a['gEesoe'][_0x307179];if(_0x1b60fa===undefined){const _0x51e38b=function(_0x4a8056){this['kOyekJ']=_0x4a8056,this['LFKLJs']=[0x1,0x0,0x0],this['PEXtPI']=function(){return'newState';},this['xSnkkQ']='\x5c\x77\x2b\x20\x2a\x5c\x28\x5c\x29\x20\x2a\x7b\x5c\x77\x2b\x20\x2a',this['tkKaNJ']='\x5b\x27\x7c\x22\x5d\x2e\x2b\x5b\x27\x7c\x22\x5d\x3b\x3f\x20\x2a\x7d';};_0x51e38b['prototype']['AuNmGr']=function(){const _0x375094=new RegExp(this['xSnkkQ']+this['tkKaNJ']),_0x3fad83=_0x375094['test'](this['PEXtPI']['toString']())?--this['LFKLJs'][0x1]:--this['LFKLJs'][0x0];return this['cZKAdr'](_0x3fad83);},_0x51e38b['prototype']['cZKAdr']=function(_0x3936cd){if(!Boolean(~_0x3936cd))return _0x3936cd;return this['MPQQxy'](this['kOyekJ']);},_0x51e38b['prototype']['MPQQxy']=function(_0x38ff7a){for(let _0x1ee90a=0x0,_0x3af3e4=this['LFKLJs']['length'];_0x1ee90a<_0x3af3e4;_0x1ee90a++){this['LFKLJs']['push'](Math['round'](Math['random']())),_0x3af3e4=this['LFKLJs']['length'];}return _0x38ff7a(this['LFKLJs'][0x0]);},(''+function(){return 0x0;})['indexOf']('\x0a')===-0x1&&new _0x51e38b(_0x5e3a)['AuNmGr'](),_0x1eb35e=_0x5e3a['wFODWR'](_0x1eb35e),_0x5e3a['gEesoe'][_0x307179]=_0x1eb35e;}else _0x1eb35e=_0x1b60fa;return _0x1eb35e;}requestAnimationFrame(updateFPS);const log=_0x4afbc5=>{const _0x2b78f3=_0x414517,_0x2de836=document[_0x2b78f3(0x2fb)](_0x2b78f3(0x351));if(_0x2de836)_0x2de836[_0x2b78f3(0x215)]+=_0x2b78f3(0x2aa)[_0x2b78f3(0x290)](_0x4afbc5);};let pmremGenerator=null,cameraRT=null,originalEnv=null,metalEnvTexture=null,envMode=_0x414517(0x38c),_scene=null,_renderer=null,_activeCamera=null,_groundMesh=null,_baseLight1=null,_ecsWorld=null,currentDirectBudget=LIGHTING_CONFIG['day_total_energy'],currentPmremMult=LIGHTING_CONFIG[_0x414517(0x1fb)],currentPedestal=LIGHTING_CONFIG[_0x414517(0x32a)],environmentFactor=0x0,currentSpecularMode=0x2,currentSpecularLevel=0x1;const actualizarNivelEspecularGlobal=_0x4536ce=>{const _0x5d8741=_0x414517;currentSpecularLevel=_0x4536ce,_scene&&_scene[_0x5d8741(0x300)](_0x3cc860=>{const _0x527ab4=_0x5d8741;if(_0x3cc860[_0x527ab4(0x2ac)]&&_0x3cc860['material']&&_0x3cc860[_0x527ab4(0x259)][_0x527ab4(0x363)]!==_0x527ab4(0x34c)){const _0x4bb333=Array[_0x527ab4(0x353)](_0x3cc860[_0x527ab4(0x259)])?_0x3cc860['material']:[_0x3cc860['material']];_0x4bb333['forEach'](_0x5e95b9=>{const _0x5ad670=_0x527ab4,_0x932629=/(glass|cristal)/i[_0x5ad670(0x2b5)](_0x5e95b9[_0x5ad670(0x214)]||'');_0x5e95b9[_0x5ad670(0x1bb)]&&_0x5e95b9[_0x5ad670(0x1bb)][_0x5ad670(0x2d4)]&&(_0x5e95b9['userData']['uSpecularLevel'][_0x5ad670(0x2a7)]=currentSpecularLevel);if(_0x932629)_0x5e95b9[_0x5ad670(0x2af)]&&_0x5e95b9[_0x5ad670(0x2af)]===metalEnvTexture&&(_0x5e95b9['envMapIntensity']=0x18);else _0x5e95b9['envMap']&&_0x5e95b9[_0x5ad670(0x2af)]===metalEnvTexture&&(_0x5e95b9[_0x5ad670(0x36b)]=currentSpecularLevel);});}});},crearRanuraLuz=()=>({'light':null,'isAnchored':![],'anchoredDir':null,'anchoredIntensity':0x0,'targetIntensity':0x0,'state':'idle','transition':{'startTime':0x0,'duration':0x320,'startIntensity':0x0,'destIntensity':0x0}}),slotLight2=crearRanuraLuz(),slotLight3=crearRanuraLuz(),slotLight4=crearRanuraLuz(),carruselSlots=[slotLight2,slotLight3,slotLight4];let previousAvgLum=0x80,initialLightPlaced=![],lastFrameTime=performance[_0x414517(0x1c3)](),totalLightsDetected=0x1,totalRealLightsAnchored=0x0,detectionPermanentlyStopped=![],isCalibrating=![],isCalibrated=![],isObjectPlaced=![],calibrationFramesDone=0x0;const accumulatedP98Samples=[],accumulatedAvgLumSamples=[],accumulatedWarmRatioSamples=[],candidateDebounce={'active':![],'screenX':0x0,'screenY':0x0,'consecutiveCycles':0x0,'dir':null},actualizarContadorLuces=()=>{const _0x527719=_0x414517,_0x26de09=document[_0x527719(0x2fb)](_0x527719(0x291));if(_0x26de09)_0x26de09[_0x527719(0x26b)]=_0x527719(0x39f)['concat'](totalLightsDetected);},actualizarHUDTelemetria=(_0x2aa715,_0x49017e,_0xf60a55,_0x45cef8)=>{const _0x35deb9=_0x414517,_0x43eecf=document[_0x35deb9(0x2fb)](_0x35deb9(0x1e8)),_0x506c3a=document[_0x35deb9(0x2fb)](_0x35deb9(0x367));if(_0x43eecf)_0x43eecf[_0x35deb9(0x26b)]=_0x35deb9(0x2e3)[_0x35deb9(0x290)](_0x2aa715);_0x506c3a&&(_0x506c3a['innerText']=_0x35deb9(0x2e0)[_0x35deb9(0x290)](Math[_0x35deb9(0x270)](_0x49017e),_0x35deb9(0x222))+_0x35deb9(0x35a)[_0x35deb9(0x290)](Math['round'](_0xf60a55),_0x35deb9(0x352))['concat'](Math[_0x35deb9(0x270)](_0x45cef8),'%'));};document['getElementById'](_0x414517(0x272))[_0x414517(0x26e)](_0x414517(0x357),()=>toggleEnv());const specToggleBtn=document['getElementById'](_0x414517(0x1c6));specToggleBtn&&specToggleBtn[_0x414517(0x26e)](_0x414517(0x357),()=>{const _0xfbd945=_0x414517;currentSpecularMode=(currentSpecularMode+0x1)%0x3;const _0x17c4e9=[_0xfbd945(0x393),'Spec:\x20WIDE',_0xfbd945(0x2e5)];specToggleBtn[_0xfbd945(0x26b)]=_0x17c4e9[currentSpecularMode],_scene&&_scene[_0xfbd945(0x300)](_0x2069e7=>{const _0x183467=_0xfbd945;if(_0x2069e7[_0x183467(0x2ac)]&&_0x2069e7[_0x183467(0x259)]&&_0x2069e7['material'][_0x183467(0x363)]!==_0x183467(0x34c)){const _0x5d2a55=Array[_0x183467(0x353)](_0x2069e7[_0x183467(0x259)])?_0x2069e7['material']:[_0x2069e7[_0x183467(0x259)]];_0x5d2a55[_0x183467(0x216)](_0x2e58f2=>{const _0x15500f=_0x183467;_0x2e58f2[_0x15500f(0x1bb)]&&_0x2e58f2[_0x15500f(0x1bb)][_0x15500f(0x303)]&&(_0x2e58f2[_0x15500f(0x1bb)][_0x15500f(0x303)]['value']=currentSpecularMode);});}});});let currentUIMode=sessionStorage[_0x414517(0x28b)](_0x414517(0x1f9));(!currentUIMode||currentUIMode!==_0x414517(0x390)&&currentUIMode!==_0x414517(0x2f2))&&(currentUIMode=_0x414517(0x2fe));const debugLogEl=document[_0x414517(0x2fb)](_0x414517(0x2f7)),envToggleBtn=document[_0x414517(0x2fb)](_0x414517(0x272)),debugToggleBtn=document[_0x414517(0x2fb)](_0x414517(0x30a)),secretTrigger=document[_0x414517(0x2fb)](_0x414517(0x203));function aplicarVisibilidadModo(_0x1a0656){const _0x57764a=_0x414517,_0x4703cf=document[_0x57764a(0x22d)](_0x57764a(0x31f));if(_0x1a0656==='clean'){if(debugLogEl)debugLogEl[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x299);if(envToggleBtn)envToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]='none';if(debugToggleBtn)debugToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x299);if(specToggleBtn)specToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x299);_0x4703cf[_0x57764a(0x216)](_0x5bd4db=>_0x5bd4db[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x1cf));}else{if(_0x1a0656==='buttons'){if(debugLogEl)debugLogEl[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x35f);if(envToggleBtn)envToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x35f);if(specToggleBtn)specToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x35f);_0x4703cf[_0x57764a(0x216)](_0x523a79=>_0x523a79[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x299)),debugToggleBtn&&(debugToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x35f),debugToggleBtn[_0x57764a(0x26b)]=_0x57764a(0x2b4),debugToggleBtn[_0x57764a(0x27e)][_0x57764a(0x20f)]='white',debugToggleBtn[_0x57764a(0x27e)]['color']=_0x57764a(0x293));}else{if(_0x1a0656===_0x57764a(0x2f2)){if(debugLogEl)debugLogEl[_0x57764a(0x27e)][_0x57764a(0x33f)]='block';if(envToggleBtn)envToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x35f);if(specToggleBtn)specToggleBtn[_0x57764a(0x27e)][_0x57764a(0x33f)]=_0x57764a(0x35f);_0x4703cf[_0x57764a(0x216)](_0xadfe58=>_0xadfe58[_0x57764a(0x27e)]['display']=_0x57764a(0x299)),debugToggleBtn&&(debugToggleBtn[_0x57764a(0x27e)]['display']=_0x57764a(0x35f),debugToggleBtn[_0x57764a(0x26b)]=_0x57764a(0x379),debugToggleBtn[_0x57764a(0x27e)][_0x57764a(0x20f)]=_0x57764a(0x1db),debugToggleBtn[_0x57764a(0x27e)][_0x57764a(0x274)]=_0x57764a(0x1db));}}}}aplicarVisibilidadModo(currentUIMode),sessionStorage[_0x414517(0x2c7)](_0x414517(0x1f9),_0x414517(0x2fe));secretTrigger&&(secretTrigger[_0x414517(0x27e)][_0x414517(0x33f)]=_0x414517(0x35f));function _0x2f6d(){const _0x5b8dc8=['u3bLyZOGqK9usa','zNjVBunOyxjdB2rL','CM91z2HUzxnZ','ugXHDg9FmtaUz2XI','z2v0qM91BMrPBMDdBgLLBNrszwn0','BMv4DerPC2HcDg4','C2LU','BwLUrMLSDgvY','ntaL','rxjYB3iGue1sru0GBMf0AxzVoIa','ue1sru1hzw5LCMf0B3i','C3vIvMvJDg9YCW','y2fSAwjYyxrPB25FzNjHBwvZx3rHCMDLDa','C2XHBq','ugXHBMvhzw9TzxrYEq','zgf0yq','ChjLDMvUDerLzMf1Bhq','DxjS','zgvIDwDmB2C','zw5HyMXLza','D2vPz2H0C19YzwfSx2zVy3vZ','z2v0v29YBgrty2fSzq','z2v0rwXLBwvUDej5swq','AhjLzG','Cg9WC3rHDgu','y2XLyw4','BgvYCa','DhjHDMvYC2u','DMLLD2vYtwvKAwfdB250ywLUzxi','DxjSka','DvnWzwn1BgfYtw9Kzq','i3nODxr0zxjcDg4SicnNywXSzxj5vgH1BwjUywLSqNrUlcaJChjLDKrPC2HcDg4Sia','twvZAfn0yw5KyxjKtwf0zxjPywW','B3bLBG','Bg9JyxrPB24','B2zM','C3bSAxq','zgvIDwDuB2DNBgu','DMLKzw9izwLNAhq','ywrKu2nHBgvKvMvJDg9Y','C2v0qxr0CMLIDxrL','sgLKzxi','yMvUy2HTyxjRu3bHBG','ksKGkIa','y291BNq','C3jJ','w1DLChjgBxP4qMvlBuXcALzlteXwy3DZtxDiCf0','yw5VBNLTB3vZ','D2LKzv9LEhbHBNnPB24','C3DPDgnOlwrPC2GTBw9KzwW','yxjdyxjKrgvZyW','z2vVBwv0CNK','Bg9VA0f0','Cg93','zgvIDwDuAxrSzq','CMfKAxvZ','BMvLzhnvCgrHDgu','yxjFAw50zxjHy3rLza','lMfYlwnSzwfUlxvP','ChvZAa','y2fTzxjHu3LUy0jHBM5LCG','yw5JAg9YzwreAxi','Aw5UzxjizwLNAhq','DgfYz2v0','B25czwzVCMvszw5Kzxi','BwfW','wfi4','C2v0wfK','rM90BYa','zgf5x3bLzgvZDgfS','CMvNAxn0zxjdB21WB25LBNq','Aw5PDa','CMv0CNLdyw1LCMfcDg4','AhvTBW','z2v0v29YBgrqB3nPDgLVBG','B2jQzwn0CW','ugXHDg9FmtuUz2XI','cIaGicaGicaGicaGicaGicaGicnPBMnSDwrLidXIzwDPBL92zxj0zxG+cIaGicaGicaGicaGicaGicaGihzmB2nHBfbVCYa9ihbVC2L0Aw9UoWOGicaGicaGicaGicaGicaGica','ls1Zzwm','Cg9PBNrLCMrVD24','C3rYAxaTDgH1BwiTy2fYzca','y2XHC3noyw1L','B3bHy2L0Eq','Dg9Uzu1HChbPBMC','DhjHBNnPDgLVBG','i2LUy2X1zguGpgXPz2H0C19MCMfNBwvUDf9LBMq+','BgLNAhrFzgLZDgfUy2u','zwXLDMf0Aw9Ux2fUz2XLx2XPz2H0mG','Dg9Uzu1HChbPBMDfEhbVC3vYzq','CMvKDwnL','zgLZCgXHEq','zg9TrwXLBwvUDa','BwfWCgLUzW','CMvHzhLcDg4','BM9TyNjL','CMvUzgvYt3jKzxi','i2LUy2X1zguGpg5VCM1HBf9MCMfNBwvUDf9IzwDPBJ4','ugXHDg9FmdyUz2XI','CMvHzhLqCM9TChrdB250ywLUzxi','Dg91y2HcBg9JA2vY','zxHW','AhvTBY5TCdq','y29Z','u2HHzg93twf0zxjPywW','sersl3jVC3rVy2TFyxjJAgvZlMHKCG','yxbSAwnHCKfQDxn0zxnty2vUzvzPzxDLCG','nte3mZm5mMLVv0ToBq','AgfSB19YywrPDxnFChG','zgvIDwDdB250zw50','icGVmJu1ksb8iepdOwXPzg86ia','AxnbCNjHEq','BgLNAhq','zNjVBq','mtyXoty3oeTxueH6AG','y2XPy2S','Bwf4','Dg9gAxHLza','thvToIa','mtq1otjTAxHmtuO','BwLUx2nVCMvFCgL4zwXZ','Bwf0y2G','x3rqB3n0rhvYyxrPB24','yMXVy2S','BgvUz3rO','yxv0BY1WBgfJzs1KAxnO','uKDcruXVywrLCG','DhLWzq','uevovu1cuKe','Bg9N','Bw9KywXbyMLLCNrV','DgvSzw1LDhj5u3bHBG','CgXHDgzVCM0','C2HHCMvcDg5mywjLBa','nZqXotmYmwnqyuvXCa','zw52twfWsw50zw5ZAxr5','AgrY','yxjFz2vZDhvYzv9KAxnTAxnZzwq','C3rHCNrjBNrLBNnPDhK','ugXHDg9FmdiUz2XI','Dgv4DhvYzq','y3jVC3npCMLNAw4','uMf5','CgXHExnPBMXPBMu','DgvTCg9YywXFzhjVCf90AhjLC2HVBgq','z3jVDw5Kx29WywnPDhLFzML4zwq','DMLLD2vYuhjLDKj0BG','yxv0BW','C2v0','rgvIDwC6ie9o','cIaGicaGicaGicaGicaGicaGicnPBMnSDwrLidXUB3jTywXFzNjHz21LBNrFyMvNAw4+cIaGicaGicaGicaGicaGicaGihzLyZmGCe5VAxnLid0GDKXVy2fSug9ZicOGnJaWlJa7cIaGicaGicaGicaGicaGicaGihzLyZmGAxaGpsbMBg9VCIHWtM9PC2uPoWOGicaGicaGicaGicaGicaGicb2zwmZigzWid0GzNjHy3qOCe5VAxnLktSkicaGicaGicaGicaGicaGicaGzNaGpsbMCcaQigzWicOGkdmUmcaTidiUmcaQigzWktSkcIaGicaGicaGicaGicaGicaGihzLyZmGAdaGpsbMCMfJDcHZAw4ODMvJmYGkicaGicaGicaGicaGicaGicaGicbKB3qOAxaSihzLyZmOmti3lJeSidmXms43lca3nc43ksKScIaGicaGicaGicaGicaGicaGicaGzg90kgLWicSGDMvJmYGXlJaSidaUmcWGmc4WksWGDMvJmYGXmJCUmsWGmZeXlJCSidC0lJCPksWkicaGicaGicaGicaGicaGicaGicbKB3qOAxaGkYb2zwmZkdaUmcWGms4WlcaWlJaPlcb2zwmZkdeYnY4XlcaZmteUnYWGnZqUnYKPcIaGicaGicaGicaGicaGicaGicKPicOGndm3ntGUntq1mYK7cGOGicaGicaGicaGicaGicaGicb2zwmZigGXid0GzNjHy3qOC2LUkhzLyZmOcIaGicaGicaGicaGicaGicaGicaGzg90kgLWicSGDMvJmYGXlJaSideUmcWGmc4WksWGDMvJmYGXmJCUmsWGmZeXlJCSidC0lJCPksWkicaGicaGicaGicaGicaGicaGicbKB3qOAxaGkYb2zwmZkdaUmcWGmc4WlcaXlJaPlcb2zwmZkdeYnY4XlcaZmteUnYWGnZqUnYKPlaOGicaGicaGicaGicaGicaGicaGigrVDcHPCcaRihzLyZmOms4WlcaWlJaSideUmcKSihzLyZmOmti3lJeSidmXms43lca3nc43ksKkicaGicaGicaGicaGicaGicaGksKGkIa0mZC1oc41nduZktSkcIaGicaGicaGicaGicaGicaGigzSB2f0ig5wywWGpsbTAxGOBwL4kgGWlNGSigGWlNKSigzWlNGPlcbTAxGOAdaUEIWGAdeUEcWGzNaUEcKSigzWlNKPoWOGicaGicaGicaGicaGicaGicbMBg9HDcbUvMfSwIa9ig1PEcHTAxGOAdeUEsWGAdeUEIWGzNaUEcKSig1PEcHOmc54lcbOmc55lcbMCc54ksWGzNaUEIK7cIaGicaGicaGicaGicaGicaGihzLyZmGBg9JywXeAxnWid0GDMvJmYHUvMfSic0Gmc41lcaWlJaSig5wywXAic0Gmc41ksaQidaUmdiZntSkcIaGicaGicaGicaGicaGicaGig5VCM1HBca9ig5VCM1HBgL6zsHUB3jTywWGkYbSB2nHBerPC3aPoWOGicaGicaGicaGicaGicaGica','y2XVBMu','rgf0yvrLEhr1CMvmB2fKzxi','oWOGicaGicaGicaGicaGicaGicaGihjLzMXLy3rLzeXPz2H0lMrPCMvJDfnWzwn1BgfYid0GkhnWzwnuAgLUicSGC3bLy1DPzguPicOGDvnWzwn1BgfYtgv2zwW7cIaGicaGicaGicaGicaGicaGih0kicaGicaGicaGicaGicaGicaG','BxzPBxPmwgvUDtnuzc5Wz2LnANrOuhvIlLnPB09fsuzgCuDQugPYuNnis3H4D0zuwujXALzAq1PhALHYEG','C2nHBgu','z2v0wa','i2LUy2X1zguGpgnVBw1VBJ4','y2fUDMfZ','DhjHBNnWyxjLBNq','AgvPz2H0','y29UC3rYDwn0B3i','DgfYz2v0rNbZ','C2vJ','yM9KEq','yxjFy3jHC2HFCMvJB3zLCNK','zNjHz21LBNrtAgfKzxi','Bwf4vg91y2HqB2LUDhm','y2fT','y2HHCKnVzgvbDa','DMvYDgv4u2HHzgvY','Bxv0zwq','yNv0Dg9UCW','y2fUu2HHCMu','CgfYzw50','u3bLyZOGveHjtG','y2XVC2vZDa','BM9YBwfSAxPL','ndeWmtnmu3jUqw8','C2HHzg93','yMfJAW','mJrHDgn4zgm','yxjhzxn0DxjLsgLUDa','Dg9W','yxbWBgLJyxrPB24','y29WEq','BgvMDa','thvJzxm6ia','zg93BMXVywq','odq5otq1CMzdsfLh','Cgf1C2vK','zMXVB3i','CMf5y2fZDa','mhb4','ugXHDg9FqvjF','BgLNAhq0x2rLzMf1BhrFCg9Z','Aw5Py2LHCKHPBNrhzxn0B3nbuG','vMLKzw9uzxH0DxjL','AxnbBMnOB3jLza','DxnLCKrHDge','veHsruu','C3vI','DgfU','lMPWzW','ugXHDg9FmdCUz2XI','BwvZC2fNzq','cIaGicaGicaGicaGicaGicaGicnPBMnSDwrLidXJB21TB24+cIaGicaGicaGicaGicaGicaGihzHCNLPBMCGDMvJmYb2tg9JywXqB3m7cIaGicaGicaGicaGicaGicaGia','BM93','zMfY','CgXHExnjBMXPBMu','C3bLy1rVz2DSzq','BwfNrMLSDgvY','tuvovv9dt05gsuC','yxr0CMLIDxrLCW','x2rLC2f0DxjHDgvK','zw52AxjVBM1LBNq','twvZAfbOExnPy2fStwf0zxjPywW','DxbKyxrL','whjdB250CM9SBgvY','zMXLEa','yM9YzgvYuMfKAxvZ','z2v0v29YBgreAxjLy3rPB24','rw52oIbirfi','C2v0tgvUz3rO','AxneAxjLy3rPB25HBeXPz2H0','z2fSBgvYEvrODw1Isw1N','zgLZBwLZC0fssgLUDa','Aw1N','q29TCgfYDgLYigzVDg8','ChjPBwvtCgLUBMvY','C2nLBMuTy2fWDhvYzxiTy29TCa','iZbMma','AwrSzq','y29UDhjHC3rFzgvSDgfFDgHYzxnOB2XK','DhjHBNnSyxrL','z2v0wq','twvZAejHC2LJtwf0zxjPywW','DMLKzw9xAwr0Aa','C2nYzwvUwa','C3rHCNruAw1L','zgvSzxrL','Bw9KzwXVx2fJDhvHBa','CMvHzhLtDgf0zq','BwLUx21HDgvYAwfSx3jVDwDOBMvZCW','zw52vMvYzgLJDfnWyw4','CMvJzwL2zvnOywrVDW','zgvWDgHxCML0zq','AhvTB0fUy2HV','zxzLBNrZ','Bg9VCa','zMLSBa','zgLZCg9Zzq','Cg1Yzw1FAw50zxj2ywXFBxm','ugXHDg9FmduUz2XI','y2XHC3nmAxn0','x3rmAxn0B0nSAwnR','z2v0sfnm','AgvPz2H0t2zMC2v0','rMXVyxruExbL','yw5JAg9YzwrjBNrLBNnPDhK','DgHPBL9LEhbHBNnPB24','yxjFDwLFBw9Kzq','mJHKvLzfzfa','zgf5x3bTCMvTx211Bhq','zgvIDwDFzMvHDhvYzxm','yxjdyxjKvgL0Bgu','B2zMC2v0v2LKDgG','y2fWDhvYzunVBNrHAw5LCG','CMv0DxjUicHMDw5JDgLVBIGPia','DMLKzw8','C2XPy2u','C2vJCMv0rgvIDwDuCMLNz2vY','BwLUx3nLCgfYyxrPB25Fyw5NBgu','kcGOlISPkYKRksSK','CMvSB2fK','Aw1Hz2u','yMLUza','w3z6tfHuCe1QufnpruLgrNfhALbQCLjZseT4EhDgvfLcCwPwwKnAr2PyCNPD','y2f0y2G','z2fSBgvYEvrODw1IBMfPBej0BG','Bw9UzwrH','CxvLCNLtzwXLy3rVCG','rxjYB3iGywWGy2fWDhvYyxi6ia','yM9YzgvYq29SB3i','BwfWu2L6zq','DgHYzwu','mtaWDNC','Dw5PzM9YBxm','BMfTzq','Aw5Uzxjive1m','zM9YrwfJAa','DxnLCKfNzw50','ic0Gug9ZDdOG','rgvSAwnHzgeGC2vSzwnJACoZBIbKzsbSzwnODwDHCYb0AwvYBMfZlI4U','q2fTzxjH','DgHPBL9PBNrLBNnPDhK','yw5NBgvuBW','z2v0sw1Hz2veyxrH','BgLNAhqZx2rLzMf1BhrFCg9Z','BMvHCG','ChvZAfn0yxrL','Bg9Hza','icGVmJu1ksb8ia','DhjHBNnPDgLVBMLUzW','tw9KzwW','nde3odyWmg9nu1H0va','cIaGicaGicaGicaGicaGicaGicnPBMnSDwrLidXSAwDODhnFzNjHz21LBNrFzw5KpGOGicaGicaGicaGicaGicaGicb2zwmZihnWzwncyxnLid0GBwf4khzLyZmOmc4WksWGCMvMBgvJDgvKtgLNAhqUzgLYzwn0u3bLy3vSyxiPoWOGicaGicaGicaGicaGicaGicb2zwmZihnWzwnuAgLUid0GCg93khnWzwncyxnLlcb2zwmZka','zNjLzxPLvhjHDMvSq2fYza','igzWCYK','D2vPz2H0C18Yx2XPz2H0CW','zNjVBuvXDwLYzwn0yw5NDwXHCG','z2XVyMfSqwXWAge','D2vIA2L0lxbSyxLZAw5SAw5L','CxvLCNLtzwXLy3rVCKfSBa','ugXHDg9FmtiUz2XI','zgf5x3nOywrVD19YywrPDxm','z2v0q29UDgv4Da','rxf1AxjLy3rHBMD1BgfYuMvMBgvJDgLVBK1HChbPBMC','Dg9Nz2XLrw52','C3rYAxaTDgH1BwiTy2HLy2S','C2vSzwn0zwq','qunfu0zPBg1Py1rVBMvnyxbWAw5N','C2f0DxjHDguOntaLkq','C2nLBMuTy2fWDhvYzxi','y2XVC2vbCKnHCMrcDg4','rxjYB3iGy29SB2nHy2NdS24GzgLYzwn0ytOG','BM90AwzPy2fYu3bHD25jBMLJAwfKBW','ugXHDg9FmtmUz2XI','igzVDg9Z','zMfSC2u','y29UC2vJDxrPDMvgCMfTzxnozwvKzwq','r3jVDw5K','y29TCgLSzuvXDwLYzwn0yw5NDwXHCLnOywrLCG','AhvTB0fSDg8','zM9YBwf0','C3rVCfbYB3bHz2f0Aw9U','CMvJzw50zxi','zgv2AwnLugL4zwXsyxrPBW','ugXHDg9FmdGUz2XI','DxbWzxjFAgfSzL9SAw1PDa','Aw5KzxHpzG','DgH1BwjUywLSu3rYAxbdB250ywLUzxi','BwLU','CgfYC2u','zgvZy3jPCgnPB24','ugXHDg9FmteUz2XI','u21VA2vfzMzLy3q','AgfZ','ugXHDg9FmdeUz2XI','Dg9eyxrHvvjm','vMvJDg9YmW','CMvUzgvYzxi','zMfKAw5Nx291Da','zgLZCgf0y2G','CgXHEq','zhjHD0LTywDL','Bw91C2u','Bwf0zxjPywW','tgLUzwfYrMLSDgvY','CMvTB3zLsxrLBq','ChjLDKrPC2HcDg4','qu1csuvovevFu1vbvKu','ugXHBMu','yM90Dg9T','DgHLBG','z2XVyMfSswq','zgf5x3rVDgfSx2vUzxjNEq','AgfSB19KCM9Wx3rOCMvZAg9Sza','Dw5KzwzPBMvK','D2vPz2H0C18Xx2XPz2H0','yxbWBhK','AhLWB3q','C3jJt2jQzwn0','ywjZ','twf0Afv0AwXZ','Aw5UzxjuzxH0','yxbWzw5Kq2HPBgq','ugXHDg9FmdmUz2XI','ywrKrxzLBNrmAxn0zw5LCG','Cg9ZAxrPB24','CM91BMq','yxjdyxjKtw9KywW','zw52vg9Nz2XL','C2HHzg93twfW','y29SB3i','y29TCg9Uzw50CW','zhvYyxrPB24','y29UC2vJDxrPDMvdEwnSzxm','C2nHBL9PBNrLCNzHBf9TCW','rgLYzwn0Aw9UywXmAwDODa','C2L6zq','C2nYzwvUwq','CgXHBMvizwLNAhq','C2HHCMu','C3r5Bgu','y29SB3jxCML0zq','zNjVBv9HCG','rg91yMXLu2LKzq','oWOGicaGicaGicaGicaGicaGicb2zwmZihnWzwnxAwrLid0GCg93khnWzwncyxnLlcb2zwmZka','zgvZDeLUDgvUC2L0Eq','cIaGicaGicaGicaGicaGicaGicnPBMnSDwrLidXJB21TB24+cIaGicaGicaGicaGicaGicaGihzHCNLPBMCGDMvJmYb2tg9JywXqB3m7cIaGicaGicaGicaGicaGicaGihvUAwzVCM0GAw50ihvtCgvJDwXHCK1Vzgu7cIaGicaGicaGicaGicaGicaGihvUAwzVCM0GzMXVyxqGDvnWzwn1BgfYtgv2zwW7cIaGicaGicaGicaGicaGicaGia','mtaWDMG','C2HHzg93x21HCf9ZAxPL','C3rHDgu','CMLNAhq','BMLNAhrFC2HHzg93x3jHzgL1CW','uhjLoIa','z2v0sxrLBq','yxjJAgL2B0DmqG','zw1PC3nPDMu','Bwf4x2XPz2H0x3jHzgL1CW','Bwv0ywXUzxnZ','y29Uy2f0','BgLNAhrZq291BNrtCgfU','uKDcquzVCM1HDa','D2HPDgu','Aw5MB0rPC2HcDg4','E30Uy29UC3rYDwn0B3iOiNjLDhvYBIb0AgLZiIKOicK','Aw1Hz2uVANbLzW','x3rqCMveDxjHDgLVBG','C3rVCa','BM9Uzq','DhjHBNnPDgLVBL9KDxjHDgLVBL9TCW','CgXHBMvxAwr0Aa','Dg91y2HZDgfYDa','Aw5UzxjxAwr0Aa','ugXHDg9FmdKUz2XI','yM90Af9KAwzMDxnLx211Bhq','q29TCgfYDgLYia','x3qWugfNzvn0yxj0','ywn0AxzL','zgvSzxrLq3vYCMvUDe1LzgLHqNrU','DxbKyxrLuhjVAMvJDgLVBK1HDhjPEa','CMvWBgfJzq','ugXHDg9FmtqUz2XI','DMfSDwu','DMLKzw9tCMm','DMLZAwjSzq','pgjYpJ4G','D2LKzv9PBNrLBNnPDhK','AxnnzxnO','y2fTzxjHrxjYB3jnB2rHBa','BwLUx2XPz2H0x2HLAwDODa','zw52twfW','y3jLyxrLrwXLBwvUDa','Dg90ywXqBgf0B3m','DgvTCg9YywXFyMXLBMrFywXWAge','zMLSDgvY','rgvIDwC6ie9grG','DgvZDa','yxjdyxjKtNvTyMvY','Aw50zw5ZAxr5','zgLZywjSzwq','BwfZDgvYt3bHy2L0Eq','yxrHBJi','zwnZ','ywrK','x3nJzw5LvMLLD2vYqxbWBgLLza','sefwrv9dvvjsru5ux0rbvee','Aw50zxjZzwn0ugXHBMu','y2XLyxi','i25LEhreAxnOqNrUlcaJBwvKAwfwAwv3zxjnB2rHBcWGi3jLywr5qNrUlcaJAw5MB0rPC2HcDg4SicnHCKnHCMrnB2rHBa','Aw5KzxGUAhrTBa','Cg9PBNrLCKv2zw50CW','sgfSzKzSB2f0vhLWzq','mtJIGQW','twvZAa','C2v0sxrLBq','twfJsw50zwW','BwfZDgvYx2v4Cg9ZDxjLx3nJywXL','mc4Y','ChjPy2u','reLsrundsu9oquXFrLvfuLrf','Cgf1C2u','C2nLBMu','qwrKAxrPDMvcBgvUzgLUzW','rw52oIbdqu0','Dg9tDhjPBMC','reLbx05puK1bta','zgLY','DvnWzwn1BgfYtgv2zwW','B3v0x29Mx2zYyw1Lx3jLDgvUDgLVBG','C2v0sfnm','Dw5WCM9Qzwn0','oWOkicaGicaGicaGicaGicaGicaGAwyGkhvtCgvJDwXHCK1VzguGpt0GmcKGEWOGicaGicaGicaGicaGicaGicaGihjLzMXLy3rLzeXPz2H0lMrPCMvJDfnWzwn1BgfYid0GC3bLy1rOAw4GkIb1u3bLy3vSyxjmzxzLBdSkicaGicaGicaGicaGicaGicaGFsbLBhnLigLMicH1u3bLy3vSyxjnB2rLid09idePihSkicaGicaGicaGicaGicaGicaGicbYzwzSzwn0zwrmAwDODc5KAxjLy3rtCgvJDwXHCIa9ihnWzwnxAwrLicOGDvnWzwn1BgfYtgv2zwW7cIaGicaGicaGicaGicaGicaGih0GzwXZzsb7cIaGicaGicaGicaGicaGicaGicaGCMvMBgvJDgvKtgLNAhqUzgLYzwn0rgLMzNvZzsaQpsa','CMvTB3zL','ywXIzwrVx2rLC2f0DxjHDgLVBG','q2fUDMfZvgv4DhvYzq','y2fUy2vSywjSzq','D2vIz2XJB250zxH0Bg9ZDa','ywn0DwfSAxPHCKHvrejLBMnOBwfYAW','Cg1Yzw1FCMvZB2X1DgLVBG','udK4oIa','y2fTzxjH','rw52oIbprKy','rw50B3jUBZOG','D2LKDgG'];_0x2f6d=function(){return _0x5b8dc8;};return _0x2f6d();}debugToggleBtn&&debugToggleBtn[_0x414517(0x26e)](_0x414517(0x357),()=>{const _0x235273=_0x414517;currentUIMode===_0x235273(0x2f2)?(currentUIMode=_0x235273(0x390),sessionStorage[_0x235273(0x2c7)](_0x235273(0x1f9),'buttons'),sessionStorage[_0x235273(0x2c7)](_0x235273(0x1fc),_0x235273(0x23d))):(currentUIMode=_0x235273(0x2f2),sessionStorage[_0x235273(0x2c7)](_0x235273(0x1f9),_0x235273(0x2f2)),sessionStorage['setItem']('debug_features','true')),window[_0x235273(0x307)][_0x235273(0x206)]();});if(secretTrigger){let secretTaps=[];const procesarToqueSecreto=_0x52482b=>{const _0x1b73fb=_0x414517;if(_0x52482b&&_0x52482b[_0x1b73fb(0x2dc)])_0x52482b[_0x1b73fb(0x2f5)]();const _0x1ccaf8=performance[_0x1b73fb(0x1c3)]();secretTaps[_0x1b73fb(0x320)](_0x1ccaf8),secretTaps=secretTaps[_0x1b73fb(0x2b3)](_0x976f77=>_0x1ccaf8-_0x976f77<=0x3e8),secretTaps[_0x1b73fb(0x360)]>=0x4&&(secretTaps=[],currentUIMode===_0x1b73fb(0x2fe)?(currentUIMode=_0x1b73fb(0x390),aplicarVisibilidadModo(_0x1b73fb(0x390))):(currentUIMode=_0x1b73fb(0x2fe),aplicarVisibilidadModo(_0x1b73fb(0x2fe))));};secretTrigger[_0x414517(0x26e)](_0x414517(0x29c),procesarToqueSecreto,{'passive':![]}),secretTrigger[_0x414517(0x26e)](_0x414517(0x334),_0x2748f0=>{const _0x2cd66d=_0x414517;if(_0x2748f0['pointerType']===_0x2cd66d(0x258))procesarToqueSecreto(_0x2748f0);});}let _groundMeshB=null,_glassLight=null;window['aplicarAjustesSceneViewer']=function(_0xff7974){const _0x13bb2e=_0x414517,_0x264104=_0xff7974||_scene;if(!_0x264104)return;const _0x19f96e=(0x1/Math['max'](0.01,SPECULAR_CONFIG[_0x13bb2e(0x1f8)]))[_0x13bb2e(0x359)](0x3),_0x5873e3=(0x1/Math[_0x13bb2e(0x358)](0.01,SPECULAR_CONFIG[_0x13bb2e(0x315)]))[_0x13bb2e(0x359)](0x3);_0x264104[_0x13bb2e(0x300)](_0x432884=>{const _0xc698b3=_0x13bb2e;if(_0x432884[_0xc698b3(0x2ac)]&&_0x432884[_0xc698b3(0x259)]&&_0x432884[_0xc698b3(0x259)]['type']!=='ShadowMaterial'){const _0x26135c=/(glass|cristal)/i['test'](_0x432884[_0xc698b3(0x259)]&&_0x432884[_0xc698b3(0x259)][_0xc698b3(0x214)]||_0x432884[_0xc698b3(0x214)]||'');_0x26135c&&(_0x432884['castShadow']=![]);const _0x1fca00=Array[_0xc698b3(0x353)](_0x432884[_0xc698b3(0x259)])?_0x432884[_0xc698b3(0x259)]:[_0x432884[_0xc698b3(0x259)]];_0x1fca00[_0xc698b3(0x216)](_0xc0b69a=>{const _0x387087=_0xc698b3,_0x43d59e=_0xc0b69a[_0x387087(0x363)]===_0x387087(0x305)||_0xc0b69a[_0x387087(0x363)]===_0x387087(0x1cc);if(!_0x43d59e)return;const _0x450fa9=/(glass|cristal)/i[_0x387087(0x2b5)](_0xc0b69a[_0x387087(0x214)]||'');if(_0x450fa9){_0xc0b69a[_0x387087(0x383)]=!![],_0xc0b69a[_0x387087(0x337)]=0.12,_0xc0b69a[_0x387087(0x1ea)]=![],_0xc0b69a[_0x387087(0x2e7)]=0x0,_0xc0b69a[_0x387087(0x28f)]=0x0;metalEnvTexture&&(_0xc0b69a[_0x387087(0x2af)]=metalEnvTexture,_0xc0b69a[_0x387087(0x36b)]=6.5);_0xc0b69a['needsUpdate']=!![];return;}!_0xc0b69a['_specularHooked']&&(_0xc0b69a['_specularHooked']=!![],_0xc0b69a['userData'][_0x387087(0x303)]={'value':currentSpecularMode},_0xc0b69a[_0x387087(0x1bb)]['uSpecularLevel']={'value':currentSpecularLevel},_0xc0b69a['onBeforeCompile']=_0x1c3f50=>{const _0x5ebe69=_0x387087;_0x1c3f50['uniforms'][_0x5ebe69(0x303)]=_0xc0b69a['userData'][_0x5ebe69(0x303)],_0x1c3f50[_0x5ebe69(0x213)][_0x5ebe69(0x2d4)]=_0xc0b69a[_0x5ebe69(0x1bb)][_0x5ebe69(0x2d4)],_0x1c3f50[_0x5ebe69(0x38e)]=_0x1c3f50[_0x5ebe69(0x38e)][_0x5ebe69(0x2a5)](_0x5ebe69(0x381),_0x5ebe69(0x1c2)),_0x1c3f50['vertexShader']=_0x1c3f50[_0x5ebe69(0x38e)][_0x5ebe69(0x2a5)]('#include\x20<begin_vertex>',_0x5ebe69(0x332)),_0x1c3f50[_0x5ebe69(0x38a)]=_0x1c3f50[_0x5ebe69(0x38a)][_0x5ebe69(0x2a5)](_0x5ebe69(0x381),_0x5ebe69(0x284)),_0x1c3f50[_0x5ebe69(0x38a)]=_0x1c3f50[_0x5ebe69(0x38a)][_0x5ebe69(0x2a5)](_0x5ebe69(0x345),_0x5ebe69(0x37a)),_0x1c3f50[_0x5ebe69(0x38a)]=_0x1c3f50[_0x5ebe69(0x38a)][_0x5ebe69(0x2a5)](_0x5ebe69(0x33a),_0x5ebe69(0x226)[_0x5ebe69(0x290)](_0x19f96e,_0x5ebe69(0x310))[_0x5ebe69(0x290)](SPECULAR_CONFIG[_0x5ebe69(0x21b)][_0x5ebe69(0x359)](0x2),_0x5ebe69(0x282))[_0x5ebe69(0x290)](_0x5873e3,_0x5ebe69(0x310))[_0x5ebe69(0x290)](SPECULAR_CONFIG[_0x5ebe69(0x2ab)][_0x5ebe69(0x359)](0x2),_0x5ebe69(0x2d8))[_0x5ebe69(0x290)](SPECULAR_CONFIG[_0x5ebe69(0x29f)][_0x5ebe69(0x359)](0x2),_0x5ebe69(0x37d)));},_0xc0b69a[_0x387087(0x325)]=()=>{const _0x498824=_0x387087;_0xc0b69a[_0x498824(0x1bb)]&&(_0xc0b69a[_0x498824(0x1bb)][_0x498824(0x303)]&&(_0xc0b69a['userData'][_0x498824(0x303)][_0x498824(0x2a7)]=currentSpecularMode),_0xc0b69a[_0x498824(0x1bb)][_0x498824(0x2d4)]&&(_0xc0b69a[_0x498824(0x1bb)][_0x498824(0x2d4)][_0x498824(0x2a7)]=currentSpecularLevel));},_0xc0b69a['needsUpdate']=!![]);const _0x306cae=_0xc0b69a[_0x387087(0x28f)]!==undefined&&_0xc0b69a['metalness']>0.2;_0x306cae&&metalEnvTexture&&(_0xc0b69a[_0x387087(0x2af)]!==metalEnvTexture&&(_0xc0b69a['envMap']=metalEnvTexture,_0xc0b69a[_0x387087(0x36b)]=currentSpecularLevel,_0xc0b69a['needsUpdate']=!![]));!_0x306cae&&_0xc0b69a[_0x387087(0x2e7)]!==undefined&&_0xc0b69a[_0x387087(0x2e7)]<LIGHTING_CONFIG[_0x387087(0x1e7)]&&(_0xc0b69a[_0x387087(0x2e7)]=LIGHTING_CONFIG[_0x387087(0x1e7)]);if(_0xc0b69a['emissive']!==undefined){const _0x537d86=isIOS?0.008:currentPedestal;_0xc0b69a[_0x387087(0x28d)]['setRGB'](_0x537d86,_0x537d86,_0x537d86);}if(_0xc0b69a[_0x387087(0x274)]&&!_0xc0b69a[_0x387087(0x1ca)]){const _0x525274={'h':0x0,'s':0x0,'l':0x0};_0xc0b69a[_0x387087(0x274)][_0x387087(0x1f4)](_0x525274),!isIOS?_0x525274['s']=Math[_0x387087(0x358)](0x0,_0x525274['s']*(0x1-LIGHTING_CONFIG[_0x387087(0x2da)])):_0x525274['s']=Math[_0x387087(0x358)](0x0,_0x525274['s']*0.97),_0xc0b69a['color'][_0x387087(0x2d6)](_0x525274['h'],_0x525274['s'],_0x525274['l']),_0xc0b69a[_0x387087(0x1ca)]=!![];}});}});};window[_0x414517(0x2bb)]&&window[_0x414517(0x2bb)][_0x414517(0x32b)]({'name':_0x414517(0x237),'add':(_0x22eebd,_0x42e396)=>{setTimeout(()=>{const _0xb2efdb=_0x5e3a;try{_ecsWorld=_0x22eebd,_scene=_0x22eebd[_0xb2efdb(0x211)][_0xb2efdb(0x2ce)],_renderer=_0x22eebd['three'][_0xb2efdb(0x253)],_activeCamera=_0x22eebd[_0xb2efdb(0x211)]['activeCamera'];const _0x2b0a30=window[_0xb2efdb(0x1bc)];_0x2b0a30&&(_renderer[_0xb2efdb(0x273)][_0xb2efdb(0x2f8)]=!![],_renderer[_0xb2efdb(0x338)]=_0x2b0a30[_0xb2efdb(0x235)],_renderer[_0xb2efdb(0x33d)]=0x1,_renderer[_0xb2efdb(0x340)]&&_renderer[_0xb2efdb(0x340)]['addEventListener'](_0xb2efdb(0x2dd),_0x25af7f=>{const _0x5bf6db=_0xb2efdb;_0x25af7f[_0x5bf6db(0x2f5)](),sessionStorage[_0x5bf6db(0x2c7)]('ar_crash_recovery','1'),sessionStorage[_0x5bf6db(0x2c7)](_0x5bf6db(0x1e5),currentDishIndex),window['location']['reload']();},![]),candidateDebounce[_0xb2efdb(0x2d3)]=new _0x2b0a30[(_0xb2efdb(0x252))](),carruselSlots[_0xb2efdb(0x216)](_0x5d73bd=>{const _0x85ac2f=_0xb2efdb;_0x5d73bd[_0x85ac2f(0x322)]=new _0x2b0a30[(_0x85ac2f(0x252))](0x0,0x1,0x0);}),_scene[_0xb2efdb(0x300)](_0x5d5c45=>{const _0x1e4739=_0xb2efdb;_0x5d5c45[_0x1e4739(0x2ac)]&&_0x5d5c45[_0x1e4739(0x259)]&&(_0x5d5c45['material'][_0x1e4739(0x363)]===_0x1e4739(0x34c)||_0x5d5c45[_0x1e4739(0x214)]==='Ground')&&(_groundMesh=_0x5d5c45,_groundMesh[_0x1e4739(0x259)]&&(_groundMesh[_0x1e4739(0x259)][_0x1e4739(0x337)]=LIGHTING_CONFIG[_0x1e4739(0x375)])),_0x5d5c45[_0x1e4739(0x1d4)]&&(_baseLight1=_0x5d5c45,_0x5d5c45[_0x1e4739(0x2b7)]=0x0,_0x5d5c45[_0x1e4739(0x397)]&&(_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x210)][_0x1e4739(0x2e4)]=LIGHTING_CONFIG[_0x1e4739(0x286)],_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x31c)]=LIGHTING_CONFIG[_0x1e4739(0x22f)],_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x2e1)]&&(_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x2e1)][_0x1e4739(0x39e)]=-0.5,_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x2e1)][_0x1e4739(0x288)]=0.5,_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x2e1)]['top']=0.5,_0x5d5c45[_0x1e4739(0x397)]['camera'][_0x1e4739(0x25f)]=-0.5,_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x2e1)][_0x1e4739(0x21f)]=0.1,_0x5d5c45[_0x1e4739(0x397)]['camera'][_0x1e4739(0x1c4)]=0xa,_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x2e1)][_0x1e4739(0x2a4)]()),_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x326)]&&(_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x326)]['dispose'](),_0x5d5c45[_0x1e4739(0x397)][_0x1e4739(0x326)]=null)));}),slotLight2[_0xb2efdb(0x354)]=new _0x2b0a30[(_0xb2efdb(0x279))](0xffffff,0x0),slotLight2[_0xb2efdb(0x354)]['position'][_0xb2efdb(0x378)](0x0,1.41,-1.69),_scene['add'](slotLight2[_0xb2efdb(0x354)]),_scene['add'](slotLight2[_0xb2efdb(0x354)][_0xb2efdb(0x324)]),slotLight3[_0xb2efdb(0x354)]=new _0x2b0a30[(_0xb2efdb(0x279))](0xffffff,0x0),slotLight3[_0xb2efdb(0x354)]['position']['set'](LIGHTING_CONFIG[_0xb2efdb(0x21e)][0x0],LIGHTING_CONFIG['light3_default_pos'][0x1],LIGHTING_CONFIG[_0xb2efdb(0x21e)][0x2]),_scene[_0xb2efdb(0x2bc)](slotLight3[_0xb2efdb(0x354)]),_scene[_0xb2efdb(0x2bc)](slotLight3[_0xb2efdb(0x354)][_0xb2efdb(0x324)]),slotLight4[_0xb2efdb(0x354)]=new _0x2b0a30[(_0xb2efdb(0x279))](0xffffff,0x0),slotLight4[_0xb2efdb(0x354)][_0xb2efdb(0x26f)][_0xb2efdb(0x378)](LIGHTING_CONFIG['light4_default_pos'][0x0],LIGHTING_CONFIG[_0xb2efdb(0x1b7)][0x1],LIGHTING_CONFIG[_0xb2efdb(0x1b7)][0x2]),_scene['add'](slotLight4[_0xb2efdb(0x354)]),_scene[_0xb2efdb(0x2bc)](slotLight4[_0xb2efdb(0x354)][_0xb2efdb(0x324)]),crearMallaHumo(_0x2b0a30),loadNativeRGBELoader(_0x2b0a30)[_0xb2efdb(0x260)](_0xb08c74=>{_0xb08c74&&initPMREMLogic(_scene,_renderer,_0x2b0a30,_0xb08c74);}));}catch(_0x421777){log(_0xb2efdb(0x20e)+_0x421777[_0xb2efdb(0x1c1)]);}},0x64);}});function loadNativeRGBELoader(_0x56d98e){return new Promise(_0x36f22e=>{const _0x4c64ce=_0x5e3a;if(_0x56d98e[_0x4c64ce(0x362)]){_0x36f22e(_0x56d98e[_0x4c64ce(0x362)]);return;}_0x56d98e[_0x4c64ce(0x362)]=class _0x59ce54 extends _0x56d98e[_0x4c64ce(0x37c)]{constructor(_0x3d382e){const _0x1d9d59=_0x4c64ce;super(_0x3d382e),this['type']=_0x56d98e[_0x1d9d59(0x2c4)];}[_0x4c64ce(0x24b)](_0x2c8780){const _0x81166c=_0x4c64ce,_0x399c37=new Uint8Array(_0x2c8780);let _0x552e5e=0x0;function _0x37679c(){const _0x2d6a11=_0x5e3a;let _0x3b0be0='';while(_0x552e5e<_0x399c37[_0x2d6a11(0x360)]){const _0x1a538e=_0x399c37[_0x552e5e++];if(_0x1a538e===0xa)break;if(_0x1a538e!==0xd)_0x3b0be0+=String[_0x2d6a11(0x2e6)](_0x1a538e);}return _0x3b0be0;}let _0x10c257=_0x37679c();if(!_0x10c257[_0x81166c(0x35d)](/^\s*#\?RADIANCE/)&&!_0x10c257[_0x81166c(0x35d)](/^\s*#\?RGBE/))return null;while(_0x10c257!==''){_0x10c257=_0x37679c();}const _0x1b229a=_0x37679c(),_0x44afa1=_0x1b229a[_0x81166c(0x35d)](/-Y\s+(\d+)\s+\+X\s+(\d+)/);if(!_0x44afa1)return null;const _0x50a9e6=parseInt(_0x44afa1[0x1],0xa),_0x5b64ff=parseInt(_0x44afa1[0x2],0xa),_0x10665b=_0x5b64ff*_0x50a9e6,_0x3f879e=new Float32Array(_0x10665b*0x4);let _0x28f56f=0x0;for(let _0x3ac02b=0x0;_0x3ac02b<_0x50a9e6;_0x3ac02b++){if(_0x552e5e>=_0x399c37[_0x81166c(0x360)])break;const _0x11f10b=_0x399c37[_0x552e5e++],_0x3f0f0f=_0x399c37[_0x552e5e++],_0x1c3215=_0x399c37[_0x552e5e++],_0x6a83c=_0x399c37[_0x552e5e++];if(_0x11f10b!==0x2||_0x3f0f0f!==0x2||(_0x1c3215&0x80)!==0x0){let _0x3530e4=_0x11f10b,_0x5e3d89=_0x3f0f0f,_0x3e5482=_0x1c3215,_0x2c83ab=_0x6a83c;for(let _0x509560=0x0;_0x509560<_0x5b64ff;_0x509560++){_0x509560>0x0&&(_0x3530e4=_0x399c37[_0x552e5e++],_0x5e3d89=_0x399c37[_0x552e5e++],_0x3e5482=_0x399c37[_0x552e5e++],_0x2c83ab=_0x399c37[_0x552e5e++]);const _0x70ed2d=_0x2c83ab?Math[_0x81166c(0x31a)](0x2,_0x2c83ab-0x80-0x8):0x0;_0x3f879e[_0x28f56f++]=_0x3530e4*_0x70ed2d,_0x3f879e[_0x28f56f++]=_0x5e3d89*_0x70ed2d,_0x3f879e[_0x28f56f++]=_0x3e5482*_0x70ed2d,_0x3f879e[_0x28f56f++]=0x1;}}else{const _0x3cfeb5=_0x1c3215<<0x8|_0x6a83c,_0xfb3e5d=new Uint8Array(_0x3cfeb5*0x4);for(let _0x30fed6=0x0;_0x30fed6<0x4;_0x30fed6++){let _0x1656ad=_0x30fed6*_0x3cfeb5;const _0x1582c2=_0x1656ad+_0x3cfeb5;while(_0x1656ad<_0x1582c2&&_0x552e5e<_0x399c37[_0x81166c(0x360)]){const _0x435b02=_0x399c37[_0x552e5e++];if(_0x435b02>0x80){const _0x23e3b6=_0x435b02-0x80,_0x5bf383=_0x399c37[_0x552e5e++];for(let _0x5e8b43=0x0;_0x5e8b43<_0x23e3b6;_0x5e8b43++)_0xfb3e5d[_0x1656ad++]=_0x5bf383;}else{for(let _0x17accd=0x0;_0x17accd<_0x435b02;_0x17accd++)_0xfb3e5d[_0x1656ad++]=_0x399c37[_0x552e5e++];}}}for(let _0x78d974=0x0;_0x78d974<_0x3cfeb5;_0x78d974++){const _0x3e745c=_0xfb3e5d[_0x78d974],_0xc4e9ac=_0xfb3e5d[_0x78d974+_0x3cfeb5],_0x62eef2=_0xfb3e5d[_0x78d974+_0x3cfeb5*0x2],_0x2bff7c=_0xfb3e5d[_0x78d974+_0x3cfeb5*0x3],_0x9c3a2d=_0x2bff7c?Math[_0x81166c(0x31a)](0x2,_0x2bff7c-0x80-0x8):0x0;_0x3f879e[_0x28f56f++]=_0x3e745c*_0x9c3a2d,_0x3f879e[_0x28f56f++]=_0xc4e9ac*_0x9c3a2d,_0x3f879e[_0x28f56f++]=_0x62eef2*_0x9c3a2d,_0x3f879e[_0x28f56f++]=0x1;}}}return{'width':_0x5b64ff,'height':_0x50a9e6,'data':_0x3f879e,'format':_0x56d98e[_0x81166c(0x292)],'type':_0x56d98e[_0x81166c(0x1f6)]};}},_0x36f22e(_0x56d98e['RGBELoader']);});}function initPMREMLogic(_0x41555c,_0x132718,_0x1df886,_0xeb7443){const _0x2cf561=_0x414517;try{pmremGenerator=new _0x1df886[(_0x2cf561(0x2ef))](_0x132718),pmremGenerator[_0x2cf561(0x240)](),new _0xeb7443()[_0x2cf561(0x221)](_0x2cf561(0x34d),_0x3fd776=>{const _0x7a66c=_0x2cf561;_0x3fd776['mapping']=_0x1df886[_0x7a66c(0x231)],metalEnvTexture=_0x3fd776,originalEnv=_0x3fd776,_scene&&window[_0x7a66c(0x34e)]&&window[_0x7a66c(0x34e)](_scene);},undefined,_0xa8b34c=>{const _0xec5106=_0x2cf561;log('Error\x20cargando\x20HDR\x20de\x20metales:\x20'+(_0xa8b34c[_0xec5106(0x1c1)]||_0xa8b34c));});const _0x4be7ef=document[_0x2cf561(0x2fb)](_0x2cf561(0x321)),_0x76fbab=document[_0x2cf561(0x2fb)](_0x2cf561(0x2ad)),_0x500565=document['getElementById'](_0x2cf561(0x32d));_0x500565&&_0x500565[_0x2cf561(0x26e)](_0x2cf561(0x357),()=>{const _0x30f291=_0x2cf561,_0xed73f5=document[_0x30f291(0x20d)](_0x30f291(0x201));if(_0xed73f5&&_0xed73f5[_0x30f291(0x268)])try{_0xed73f5[_0x30f291(0x268)]['getTracks']()[_0x30f291(0x216)](_0x4d74dc=>_0x4d74dc['stop']());}catch(_0x4dcba1){}window['location']['reload']();});let _0x43baa1=![];const _0x1fff18=setTimeout(()=>{const _0x1e108b=_0x2cf561;!_0x43baa1&&_0x4be7ef&&(_0x4be7ef[_0x1e108b(0x27e)][_0x1e108b(0x33f)]=_0x1e108b(0x35f));},0x7d0),_0x49eafb=setTimeout(()=>{const _0x3cccd5=_0x2cf561;if(!_0x43baa1){if(_0x4be7ef)_0x4be7ef[_0x3cccd5(0x27e)][_0x3cccd5(0x33f)]=_0x3cccd5(0x299);if(_0x76fbab)_0x76fbab['style'][_0x3cccd5(0x33f)]='flex';const _0x2847d3=document[_0x3cccd5(0x20d)](_0x3cccd5(0x201));if(_0x2847d3&&_0x2847d3[_0x3cccd5(0x268)])try{_0x2847d3[_0x3cccd5(0x268)]['getTracks']()['forEach'](_0x378ce9=>_0x378ce9[_0x3cccd5(0x298)]());}catch(_0x28ff16){}}},0x1f40),_0x2392aa=setInterval(()=>{const _0x1aabf6=_0x2cf561,_0x202ec9=document[_0x1aabf6(0x20d)](_0x1aabf6(0x201));if(_0x202ec9&&_0x202ec9[_0x1aabf6(0x1e6)]>=0x2){clearInterval(_0x2392aa),_0x43baa1=!![],clearTimeout(_0x1fff18),clearTimeout(_0x49eafb);if(_0x4be7ef)_0x4be7ef[_0x1aabf6(0x27e)][_0x1aabf6(0x33f)]=_0x1aabf6(0x299);if(_0x76fbab)_0x76fbab[_0x1aabf6(0x27e)][_0x1aabf6(0x33f)]='none';const _0x4469cc=document['getElementById'](_0x1aabf6(0x347)),_0x5710bd=document['getElementById'](_0x1aabf6(0x348));if(isCrashRecovery){if(_0x4469cc)_0x4469cc['style'][_0x1aabf6(0x33f)]=_0x1aabf6(0x299);if(_0x5710bd)_0x5710bd[_0x1aabf6(0x27e)][_0x1aabf6(0x33f)]=_0x1aabf6(0x299);window[_0x1aabf6(0x1f3)]=performance['now']();const _0x52efe9=document[_0x1aabf6(0x2fb)](_0x1aabf6(0x1d9));_0x52efe9&&!primerPlatoSpawnIniciado&&(_0x52efe9[_0x1aabf6(0x27e)][_0x1aabf6(0x33f)]='block',_0x52efe9[_0x1aabf6(0x27e)][_0x1aabf6(0x337)]='1');if(window['XR8']&&window[_0x1aabf6(0x327)][_0x1aabf6(0x1ce)])try{window[_0x1aabf6(0x327)]['XrController'][_0x1aabf6(0x244)]();}catch(_0x229d23){}isCalibrating=!![],calibrationFramesDone=0x0,accumulatedP98Samples[_0x1aabf6(0x360)]=0x0,accumulatedAvgLumSamples[_0x1aabf6(0x360)]=0x0,accumulatedWarmRatioSamples[_0x1aabf6(0x360)]=0x0;}else _0x4469cc&&(_0x4469cc[_0x1aabf6(0x27e)][_0x1aabf6(0x337)]='1',_0x4469cc[_0x1aabf6(0x27e)]['pointerEvents']=_0x1aabf6(0x377),_0x5710bd&&(_0x5710bd[_0x1aabf6(0x27e)][_0x1aabf6(0x33f)]=_0x1aabf6(0x35f),_0x5710bd[_0x1aabf6(0x27e)]['pointerEvents']=_0x1aabf6(0x377)),!window[_0x1aabf6(0x297)]&&(window[_0x1aabf6(0x297)]=((performance[_0x1aabf6(0x1c3)]()-window[_0x1aabf6(0x2a1)])/0x3e8)['toFixed'](0x2),window[_0x1aabf6(0x2de)]()));const _0x337593=LIGHTING_CONFIG[_0x1aabf6(0x2df)],_0x45b40b=document[_0x1aabf6(0x2b0)]('canvas');_0x45b40b[_0x1aabf6(0x2e4)]=_0x337593,_0x45b40b[_0x1aabf6(0x384)]=_0x337593;const _0x17b55e=_0x45b40b[_0x1aabf6(0x230)]('2d',{'willReadFrequently':!![],'alpha':![]});try{_0x17b55e[_0x1aabf6(0x257)](_0x202ec9,0x0,0x0,_0x337593,_0x337593),_0x17b55e[_0x1aabf6(0x21d)](0x0,0x0,_0x337593,_0x337593);}catch(_0x36b785){}const _0x1bf639=new _0x1df886[(_0x1aabf6(0x2db))](_0x45b40b);_0x1bf639[_0x1aabf6(0x341)]=_0x1df886[_0x1aabf6(0x231)];let _0x1e3019=0x80,_0x4f1c6c=0.45,_0x1baede=0x0,_0x44622d=0x0,_0x56f3d7=![];const _0x1c7246=new _0x1df886[(_0x1aabf6(0x252))](),_0xaec035=new _0x1df886['Vector3'](),_0x173fdf=new _0x1df886['Vector3'](),_0x3ffb25=new _0x1df886[(_0x1aabf6(0x252))](),_0x1df254=new _0x1df886[(_0x1aabf6(0x25e))](new _0x1df886['Vector3'](0x0,0x1,0x0),0x0),_0x332c26=new _0x1df886[(_0x1aabf6(0x372))](),_0x1a9a3f=(_0xed051,_0x1fcb90,_0x3ead30,_0x236812)=>{const _0x419f3f=_0x1aabf6;_0xed051[_0x419f3f(0x39d)](_0x1fcb90)[_0x419f3f(0x30c)](_0x3ead30,_0x236812),_0xed051[_0x419f3f(0x360)]()>LIGHTING_CONFIG[_0x419f3f(0x28e)]&&_0xed051[_0x419f3f(0x1d3)](LIGHTING_CONFIG[_0x419f3f(0x28e)]),_0xed051['y']=Math[_0x419f3f(0x358)](LIGHTING_CONFIG['min_light_height'],_0xed051['y']);},_0x5a0aba=(_0x4f9c8e,_0x45f818,_0x59fa85=0x320,_0xb233b0=null,_0x43c9f8=null)=>{const _0x55c9d1=_0x1aabf6;_0x4f9c8e[_0x55c9d1(0x287)]=_0x45f818>0x0?_0x55c9d1(0x223):_0x55c9d1(0x254),_0x4f9c8e['transition'][_0x55c9d1(0x1e3)]=performance[_0x55c9d1(0x1c3)](),_0x4f9c8e[_0x55c9d1(0x339)][_0x55c9d1(0x276)]=_0x59fa85,_0x4f9c8e[_0x55c9d1(0x339)][_0x55c9d1(0x36e)]=_0x4f9c8e[_0x55c9d1(0x354)]?_0x4f9c8e[_0x55c9d1(0x354)][_0x55c9d1(0x2b7)]:0x0,_0x4f9c8e[_0x55c9d1(0x339)]['destIntensity']=_0x45f818,_0x4f9c8e['targetIntensity']=_0x45f818;_0x45f818>0x0&&(_0x4f9c8e[_0x55c9d1(0x1ba)]=!![],_0x4f9c8e[_0x55c9d1(0x1f7)]=_0x45f818);if(_0xb233b0&&_0x4f9c8e[_0x55c9d1(0x354)])_0x4f9c8e['light']['position'][_0x55c9d1(0x39d)](_0xb233b0);if(_0x43c9f8)_0x4f9c8e[_0x55c9d1(0x322)]['copy'](_0x43c9f8);},_0x493ade=new Int32Array(0x10),_0x3c5325=document[_0x1aabf6(0x2fb)](_0x1aabf6(0x342));_0x3c5325&&_0x3c5325[_0x1aabf6(0x26e)]('click',_0x12644c=>{const _0x2f1579=_0x1aabf6;_0x12644c['stopPropagation']();if(isCalibrating||isCalibrated)return;smokeVideo&&smokeVideo[_0x2f1579(0x1b2)]&&smokeVideo[_0x2f1579(0x256)]()['catch'](()=>{});window['_tListoClick']=performance[_0x2f1579(0x1c3)]();const _0x147ddc=document[_0x2f1579(0x2fb)](_0x2f1579(0x1d9));_0x147ddc&&!primerPlatoSpawnIniciado&&(_0x147ddc[_0x2f1579(0x27e)]['display']=_0x2f1579(0x35f),_0x147ddc[_0x2f1579(0x27e)][_0x2f1579(0x337)]='1');if(window[_0x2f1579(0x327)]&&window[_0x2f1579(0x327)]['XrController'])try{window[_0x2f1579(0x327)][_0x2f1579(0x1ce)][_0x2f1579(0x244)]();}catch(_0x4b78dd){}_0x4469cc&&(_0x4469cc[_0x2f1579(0x27e)][_0x2f1579(0x337)]='0',setTimeout(()=>{const _0xbc390e=_0x2f1579;_0x4469cc[_0xbc390e(0x27e)][_0xbc390e(0x33f)]='none';},0x12c)),isCalibrating=!![],calibrationFramesDone=0x0,accumulatedP98Samples[_0x2f1579(0x360)]=0x0,accumulatedAvgLumSamples['length']=0x0,accumulatedWarmRatioSamples[_0x2f1579(0x360)]=0x0;}),setInterval(()=>{const _0x4b4de1=_0x1aabf6;try{if(!_0x202ec9||_0x202ec9['readyState']<0x2||!pmremGenerator)return;const _0x4a49e8=performance[_0x4b4de1(0x1c3)](),_0x5af185=Math[_0x4b4de1(0x358)](0.001,(_0x4a49e8-lastFrameTime)/0x3e8);lastFrameTime=_0x4a49e8;const _0x424e99=!isDishSwitching&&(isCalibrating||!isIOS&&_0x4a49e8-_0x1baede>=LIGHTING_CONFIG[_0x4b4de1(0x278)]);if(_0x424e99){_0x1baede=_0x4a49e8;const _0x19d3aa=_0x17b55e[_0x4b4de1(0x21d)](0x0,0x0,_0x337593,_0x337593),_0x2c80a3=_0x19d3aa[_0x4b4de1(0x2f4)],_0x31456c=Math[_0x4b4de1(0x1b3)](_0x337593*LIGHTING_CONFIG[_0x4b4de1(0x247)]);let _0x444647=0x0,_0xb1f9b1=0x0,_0xc41dfe=0x0,_0x1c6abe=0x0,_0x517df4=_0x337593*0.5,_0x1d9eaf=_0x337593*0.3,_0x40014c=0x0,_0x249373=0x0,_0x1fc59c=0x0,_0x408d95=0x0,_0x49fa3d=_0x337593,_0x1a7188=0x0,_0x28bfd2=_0x31456c,_0x33aa40=0x0,_0x49feef=0x0,_0x3a19a0=0x0,_0x361f7f=0x0,_0x298d76=0x0,_0x4989e4=0x0;const _0x2685ad=new Int32Array(0x8),_0x5e9cd3=new Float32Array(0x8),_0x312ad6=new Float32Array(0x8),_0x2a8ad7=new Float32Array(0x8);_0x493ade[_0x4b4de1(0x1ee)](0x0);const _0x511ecc=isCalibrating&&!isCalibrated;for(let _0x3bf291=0x0;_0x3bf291<_0x2c80a3[_0x4b4de1(0x360)];_0x3bf291+=0x4){const _0x4aa01c=_0x2c80a3[_0x3bf291],_0x41c3dc=_0x2c80a3[_0x3bf291+0x1],_0x4e6658=_0x2c80a3[_0x3bf291+0x2],_0x211b00=_0x4aa01c*0.299+_0x41c3dc*0.587+_0x4e6658*0.114,_0x341143=_0x3bf291/0x4,_0x1a8fe1=_0x341143%_0x337593,_0xd00cdf=Math[_0x4b4de1(0x1b3)](_0x341143/_0x337593);_0x444647+=_0x4aa01c,_0xb1f9b1+=_0x41c3dc,_0xc41dfe+=_0x4e6658,_0x40014c++;const _0x537433=Math[_0x4b4de1(0x24a)](0xf,Math[_0x4b4de1(0x1b3)](_0x211b00/0x100*0x10));_0x493ade[_0x537433]++;_0x211b00>_0x1c6abe&&(_0x1c6abe=_0x211b00,_0x517df4=_0x1a8fe1,_0x1d9eaf=_0xd00cdf);if(_0xd00cdf<_0x31456c){_0x3a19a0+=_0x211b00,_0x361f7f++;if(_0x211b00>=LIGHTING_CONFIG['emitter_lum_threshold']){_0x249373++,_0x1fc59c+=_0x1a8fe1,_0x408d95+=_0xd00cdf;if(_0x1a8fe1<_0x49fa3d)_0x49fa3d=_0x1a8fe1;if(_0x1a8fe1>_0x1a7188)_0x1a7188=_0x1a8fe1;if(_0xd00cdf<_0x28bfd2)_0x28bfd2=_0xd00cdf;if(_0xd00cdf>_0x33aa40)_0x33aa40=_0xd00cdf;}}else _0x298d76+=_0x211b00,_0x4989e4++;if(_0x511ecc){const _0x336e85=-0.168736*_0x4aa01c-0.331264*_0x41c3dc+0.5*_0x4e6658+0x80,_0xe280e=0.5*_0x4aa01c-0.418688*_0x41c3dc-0.081312*_0x4e6658+0x80;_0x211b00>=0xf&&_0xe280e>_0x336e85+0x4&&_0x49feef++;const _0x231ab7=(_0x4aa01c>0x64?0x1:0x0)<<0x2|(_0x41c3dc>0x64?0x1:0x0)<<0x1|(_0x4e6658>0x64?0x1:0x0);_0x2685ad[_0x231ab7]++,_0x5e9cd3[_0x231ab7]+=_0x1a8fe1*_0x211b00,_0x312ad6[_0x231ab7]+=_0xd00cdf*_0x211b00,_0x2a8ad7[_0x231ab7]+=_0x211b00;}}const _0x61f70a=_0x40014c>0x0?(_0x444647*0.299+_0xb1f9b1*0.587+_0xc41dfe*0.114)/_0x40014c:0x0,_0x52612d=_0x361f7f>0x0?_0x3a19a0/_0x361f7f:_0x61f70a,_0x46563e=_0x4989e4>0x0?_0x298d76/_0x4989e4:_0x61f70a,_0xa38b94=previousAvgLum-_0x61f70a;previousAvgLum=_0x61f70a;let _0x2f4d5b=_0x61f70a,_0x3ce88f=_0x61f70a,_0x590b42=0x0;const _0x5ea9d6=_0x40014c*0.9,_0x3b2523=_0x40014c*0.98;for(let _0x451337=0x0;_0x451337<0x10;_0x451337++){_0x590b42+=_0x493ade[_0x451337];if(_0x590b42>=_0x5ea9d6&&_0x2f4d5b===_0x61f70a)_0x2f4d5b=(_0x451337+0.5)/0x10*0xff;if(_0x590b42>=_0x3b2523){_0x3ce88f=(_0x451337+0.5)/0x10*0xff;break;}}const _0xa25f15=_0x40014c>0x0?_0x49feef/_0x40014c:0x0;let _0x5eb2cd=0x0,_0x13f990=0x0;if(_0x511ecc){for(let _0xb3a612=0x0;_0xb3a612<0x8;_0xb3a612++){_0x2685ad[_0xb3a612]>_0x13f990&&(_0x13f990=_0x2685ad[_0xb3a612],_0x5eb2cd=_0xb3a612);}if(_0x13f990>_0x40014c*0.7){const _0x240434=_0x5eb2cd!==0x0&&_0x5eb2cd!==0x7;_0x56f3d7=_0x240434;}else _0x56f3d7=![];}if(isCalibrating&&!isCalibrated){accumulatedP98Samples[_0x4b4de1(0x320)](_0x3ce88f),accumulatedAvgLumSamples[_0x4b4de1(0x320)](_0x61f70a),accumulatedWarmRatioSamples[_0x4b4de1(0x320)](_0xa25f15),calibrationFramesDone++;if(calibrationFramesDone>=LIGHTING_CONFIG[_0x4b4de1(0x2f1)]){isCalibrating=![],isCalibrated=!![];const _0x119c98=_0x8aa588=>{const _0x48ddd9=_0x4b4de1;if(_0x8aa588[_0x48ddd9(0x360)]<=0x2)return _0x8aa588[_0x48ddd9(0x33e)]((_0x182614,_0x1cce47)=>_0x182614+_0x1cce47,0x0)/_0x8aa588[_0x48ddd9(0x360)];const _0x2b61d2=[..._0x8aa588]['sort']((_0x5735e8,_0x3d67e1)=>_0x5735e8-_0x3d67e1),_0x3aaaf6=_0x2b61d2[_0x48ddd9(0x202)](0x1,_0x2b61d2[_0x48ddd9(0x360)]-0x1);return _0x3aaaf6[_0x48ddd9(0x33e)]((_0x3d363c,_0x5523d5)=>_0x3d363c+_0x5523d5,0x0)/_0x3aaaf6['length'];},_0x4ce758=_0x119c98(accumulatedP98Samples),_0x56a870=_0x119c98(accumulatedAvgLumSamples),_0x9078b6=_0x119c98(accumulatedWarmRatioSamples),_0x2e3cef=Math[_0x4b4de1(0x358)](0x0,Math['min'](0x1,0x1-(_0x4ce758-0x6e)/(0xe1-0x6e))),_0x588250=Math[_0x4b4de1(0x358)](0x0,Math[_0x4b4de1(0x24a)](0x1,0x1-(_0x56a870-0x32)/(0x9b-0x32))),_0x2ec3bc=_0x56a870<0x4b,_0x49eb96=!_0x2ec3bc&&_0x9078b6>=0.7;if(_0x49eb96){const _0x498166=0.4,_0x513de7=0.6,_0x5c1823=0.75;environmentFactor=_0x588250*0.7*_0x513de7+_0x2e3cef*0.3*_0x513de7+_0x5c1823*_0x498166;}else{const _0x350e60=_0x2ec3bc?0x0:0.1,_0x242590=0x1-_0x350e60;environmentFactor=_0x588250*0.7*_0x242590+_0x2e3cef*0.3*_0x242590+_0x588250*_0x350e60;}let _0x54b716=_0x4b4de1(0x2d2);if(_0x4ce758>0xee&&_0x56a870>0x94)environmentFactor=0x0,_0x54b716=_0x4b4de1(0x2cc);else{if(_0x56a870>0xa4||environmentFactor<0.3&&_0x56a870>=0x58)environmentFactor=Math[_0x4b4de1(0x358)](0.25,Math[_0x4b4de1(0x24a)](environmentFactor,0.4)),_0x54b716=_0x4b4de1(0x2d2);else environmentFactor<0.65||_0x4ce758>0xaf&&_0x56a870>=0x4b?(environmentFactor=Math['max'](0.6,Math[_0x4b4de1(0x24a)](environmentFactor,0.75)),_0x54b716=_0x4b4de1(0x25d)):(environmentFactor=Math[_0x4b4de1(0x358)](0.85,0x1),_0x54b716=_0x4b4de1(0x364));}environmentFactor=Math[_0x4b4de1(0x358)](0x0,Math[_0x4b4de1(0x24a)](0x1,environmentFactor)),currentDirectBudget=_0x1df886[_0x4b4de1(0x26a)][_0x4b4de1(0x2ff)](LIGHTING_CONFIG[_0x4b4de1(0x262)],LIGHTING_CONFIG['night_total_energy'],environmentFactor),currentPmremMult=_0x1df886[_0x4b4de1(0x26a)][_0x4b4de1(0x2ff)](LIGHTING_CONFIG[_0x4b4de1(0x1fb)],LIGHTING_CONFIG['night_pmrem_mult'],environmentFactor),currentPedestal=_0x1df886['MathUtils'][_0x4b4de1(0x2ff)](LIGHTING_CONFIG[_0x4b4de1(0x32a)],LIGHTING_CONFIG['night_pedestal'],environmentFactor);let _0x55179f=0x1;if(_0x54b716===_0x4b4de1(0x2cc))currentSpecularLevel=0x1,_0x55179f=1.2;else{if(_0x54b716===_0x4b4de1(0x2d2))currentSpecularLevel=0.8,_0x55179f=0x1;else _0x54b716===_0x4b4de1(0x25d)?(currentSpecularLevel=0.5,_0x55179f=0.8):(currentSpecularLevel=0.27,_0x55179f=0.57);}SMOKE_CONFIG[_0x4b4de1(0x337)]=SMOKE_CONFIG[_0x4b4de1(0x2b9)]*_0x55179f,actualizarNivelEspecularGlobal(currentSpecularLevel);const _0x20adf4=_0x1df886[_0x4b4de1(0x26a)][_0x4b4de1(0x2ff)](LIGHTING_CONFIG['day_shadow_radius'],LIGHTING_CONFIG[_0x4b4de1(0x289)],environmentFactor);_baseLight1&&_baseLight1[_0x4b4de1(0x397)]&&(_baseLight1[_0x4b4de1(0x397)][_0x4b4de1(0x31c)]=_0x20adf4);actualizarHUDTelemetria(_0x54b716,_0x4ce758,_0x56a870,_0x9078b6*0x64);_scene&&window[_0x4b4de1(0x34e)]&&window[_0x4b4de1(0x34e)](_scene);if(_activeCamera){let _0x3866df=_0x337593*0.5,_0x3aaa6c=_0x337593*0.4;_0x13f990>_0x40014c*0.2&&_0x2a8ad7[_0x5eb2cd]>0x0&&(_0x3866df=_0x5e9cd3[_0x5eb2cd]/_0x2a8ad7[_0x5eb2cd],_0x3aaa6c=_0x312ad6[_0x5eb2cd]/_0x2a8ad7[_0x5eb2cd]);const _0x3e6d2f=_0x3866df/_0x337593*0x2-0x1,_0x373c69=0x1-_0x3aaa6c/_0x337593*0x2;_activeCamera['getWorldPosition'](_0xaec035),_0x1c7246[_0x4b4de1(0x378)](_0x3e6d2f,_0x373c69,0.5),_0x1c7246[_0x4b4de1(0x2d7)](_activeCamera),_0x173fdf[_0x4b4de1(0x2f0)](_0x1c7246,_0xaec035)[_0x4b4de1(0x395)]();const _0xa62f68=LIGHTING_CONFIG[_0x4b4de1(0x33c)],_0x45eb96=LIGHTING_CONFIG[_0x4b4de1(0x33b)],_0x4f1aab=Math[_0x4b4de1(0x358)](LIGHTING_CONFIG[_0x4b4de1(0x2ae)],Math[_0x4b4de1(0x2eb)](_0xa62f68)*_0x45eb96),_0x2f3d4a=Math[_0x4b4de1(0x34b)](_0xa62f68)*_0x45eb96,_0x3b4510=Math[_0x4b4de1(0x267)](_0x173fdf['x'],_0x173fdf['z'])||0x1,_0x444fd8=new _0x1df886[(_0x4b4de1(0x252))](_0x173fdf['x']/_0x3b4510*_0x2f3d4a,_0x4f1aab,_0x173fdf['z']/_0x3b4510*_0x2f3d4a);_0x5a0aba(slotLight2,currentDirectBudget*LIGHTING_CONFIG[_0x4b4de1(0x265)][0x0],LIGHTING_CONFIG[_0x4b4de1(0x29a)],_0x444fd8,_0x444fd8[_0x4b4de1(0x37b)]()[_0x4b4de1(0x395)]()),initialLightPlaced=!![],actualizarContadorLuces();if(isIOS){const _0x3bb22b=new _0x1df886[(_0x4b4de1(0x252))](LIGHTING_CONFIG[_0x4b4de1(0x21e)][0x0],LIGHTING_CONFIG[_0x4b4de1(0x21e)][0x1],LIGHTING_CONFIG[_0x4b4de1(0x21e)][0x2]);_0x5a0aba(slotLight3,currentDirectBudget*0.38,LIGHTING_CONFIG[_0x4b4de1(0x29a)],_0x3bb22b,_0x3bb22b['clone']()['normalize']()),totalLightsDetected=0x2,actualizarContadorLuces();}if(!isObjectPlaced&&_ecsWorld){isObjectPlaced=!![],_0x1c7246[_0x4b4de1(0x378)](0x0,-0.25,0.5),_0x1c7246[_0x4b4de1(0x2d7)](_activeCamera);const _0x2079a6=_0x1c7246[_0x4b4de1(0x1bd)](_0xaec035)[_0x4b4de1(0x395)]();_0x332c26[_0x4b4de1(0x378)](_0xaec035,_0x2079a6);const _0x3022cd=new _0x1df886[(_0x4b4de1(0x252))]();if(_0x332c26[_0x4b4de1(0x2bf)](_0x1df254,_0x3022cd)){const _0x374619=new _0x1df886['Vector3'](_0x3022cd['x']-_0xaec035['x'],0x0,_0x3022cd['z']-_0xaec035['z'])['normalize']();_0x3022cd[_0x4b4de1(0x30c)](_0x374619,0.05),_0x3022cd['y']=0x0;}else{const _0x30ff77=new _0x1df886[(_0x4b4de1(0x252))]();_activeCamera['getWorldDirection'](_0x30ff77),_0x3022cd['set'](_0xaec035['x']+_0x30ff77['x']*0.45,0x0,_0xaec035['z']+_0x30ff77['z']*0.45);}try{_ecsWorld[_0x4b4de1(0x1ec)][_0x4b4de1(0x255)](_ecsWorld[_0x4b4de1(0x1ec)][_0x4b4de1(0x261)],_0x4b4de1(0x361),{'worldPosition':{'x':_0x3022cd['x'],'y':_0x3022cd['y'],'z':_0x3022cd['z']}});}catch(_0x34a3c2){log(_0x4b4de1(0x239)+_0x34a3c2['message']);}}}if(_0x5710bd)_0x5710bd['style'][_0x4b4de1(0x33f)]='none';}}const _0x591d66=_0x46563e<0x41&&_0x52612d>_0x46563e+0x19,_0x2fc244=_0x591d66?_0x52612d:_0x61f70a,_0x13207d=_0x2fc244*0.7+_0x2f4d5b*0.3;_0x1e3019=_0x13207d;const _0x5157d7=Math[_0x4b4de1(0x358)](0.001,Math[_0x4b4de1(0x24a)](0x1,_0x1e3019/0xff));_0x4f1c6c=_0x5157d7*currentPmremMult*LIGHTING_CONFIG[_0x4b4de1(0x2c9)];if(_0x13207d<0x37)_0x4f1c6c*=1.15;else _0x13207d>0xaf&&(_0x4f1c6c*=0.9);if(isNaN(_0x4f1c6c))_0x4f1c6c=0.45;if(initialLightPlaced&&!detectionPermanentlyStopped&&_activeCamera&&!isIOS){const _0x156d33=_0x249373>0x0?_0x1fc59c/_0x249373:_0x517df4,_0x555e24=_0x249373>0x0?_0x408d95/_0x249373:_0x1d9eaf,_0x41535e=(_0x557938,_0x2880f3)=>{const _0x50e416=_0x4b4de1,_0xc3e941=Math[_0x50e416(0x358)](0x0,Math[_0x50e416(0x24a)](_0x337593-0x1,Math['floor'](_0x557938))),_0xaf85f6=Math[_0x50e416(0x358)](0x0,Math[_0x50e416(0x24a)](_0x337593-0x1,Math[_0x50e416(0x1b3)](_0x2880f3))),_0x48cc52=(_0xaf85f6*_0x337593+_0xc3e941)*0x4;return _0x2c80a3[_0x48cc52]*0.299+_0x2c80a3[_0x48cc52+0x1]*0.587+_0x2c80a3[_0x48cc52+0x2]*0.114;},_0x2c9b47=LIGHTING_CONFIG[_0x4b4de1(0x350)],_0x1c4706=_0x41535e(_0x156d33,_0x555e24),_0xbad712=_0x249373>0x0?_0x1a7188+_0x2c9b47:_0x156d33+_0x2c9b47,_0x7ec66e=_0x249373>0x0?_0x49fa3d-_0x2c9b47:_0x156d33-_0x2c9b47,_0xbe43d8=_0x249373>0x0?_0x33aa40+_0x2c9b47:_0x555e24+_0x2c9b47,_0xd56346=_0x249373>0x0?_0x28bfd2-_0x2c9b47:_0x555e24-_0x2c9b47;let _0xf1686=0x0;if(_0x1c4706-_0x41535e(_0xbad712,_0x555e24)>=LIGHTING_CONFIG[_0x4b4de1(0x263)])_0xf1686++;if(_0x1c4706-_0x41535e(_0x7ec66e,_0x555e24)>=LIGHTING_CONFIG[_0x4b4de1(0x263)])_0xf1686++;if(_0x1c4706-_0x41535e(_0x156d33,_0xbe43d8)>=LIGHTING_CONFIG['halo_drop_threshold'])_0xf1686++;if(_0x1c4706-_0x41535e(_0x156d33,_0xd56346)>=LIGHTING_CONFIG[_0x4b4de1(0x263)])_0xf1686++;const _0x1170a3=_0xf1686>=0x2,_0x235e6c=_0x249373>=LIGHTING_CONFIG[_0x4b4de1(0x35c)],_0x56ec81=_0x1c4706-_0x61f70a,_0x2c7d4d=_0x56ec81>=LIGHTING_CONFIG[_0x4b4de1(0x1dd)]||_0xa38b94>=LIGHTING_CONFIG[_0x4b4de1(0x374)],_0x194b22=_0x555e24<_0x31456c&&_0x235e6c&&_0x1170a3&&_0x2c7d4d;if(_0x194b22){const _0x2a4b7a=_0x156d33/_0x337593*0x2-0x1,_0x2b3943=0x1-_0x555e24/_0x337593*0x2;_activeCamera[_0x4b4de1(0x32f)](_0xaec035),_0x1c7246[_0x4b4de1(0x378)](_0x2a4b7a,_0x2b3943,0.5),_0x1c7246[_0x4b4de1(0x2d7)](_activeCamera),_0x173fdf[_0x4b4de1(0x2f0)](_0x1c7246,_0xaec035)[_0x4b4de1(0x395)](),_0x1a9a3f(_0x3ffb25,_0xaec035,_0x173fdf,LIGHTING_CONFIG[_0x4b4de1(0x33b)]);let _0x56783=![];carruselSlots['forEach'](_0x17932f=>{const _0x3e255a=_0x4b4de1;_0x17932f[_0x3e255a(0x1ba)]&&_0x17932f['state']!==_0x3e255a(0x254)&&(_0x173fdf[_0x3e255a(0x21c)](_0x17932f['anchoredDir'])<LIGHTING_CONFIG[_0x3e255a(0x204)]&&(_0x56783=!![]));});if(!_0x56783){candidateDebounce[_0x4b4de1(0x2a2)]&&Math[_0x4b4de1(0x269)](candidateDebounce[_0x4b4de1(0x1e2)]-_0x156d33)<0x10&&Math[_0x4b4de1(0x269)](candidateDebounce['screenY']-_0x555e24)<0x10?candidateDebounce['consecutiveCycles']++:(candidateDebounce[_0x4b4de1(0x2a2)]=!![],candidateDebounce[_0x4b4de1(0x1e2)]=_0x156d33,candidateDebounce[_0x4b4de1(0x27b)]=_0x555e24,candidateDebounce[_0x4b4de1(0x277)]=0x1,candidateDebounce['dir'][_0x4b4de1(0x39d)](_0x173fdf));if(candidateDebounce[_0x4b4de1(0x277)]>=LIGHTING_CONFIG['debounce_cycles']){candidateDebounce[_0x4b4de1(0x2a2)]=![],candidateDebounce[_0x4b4de1(0x277)]=0x0;if(!slotLight3[_0x4b4de1(0x1ba)]&&slotLight3[_0x4b4de1(0x287)]===_0x4b4de1(0x1dc))_0x5a0aba(slotLight2,currentDirectBudget*LIGHTING_CONFIG[_0x4b4de1(0x229)][0x0],LIGHTING_CONFIG[_0x4b4de1(0x29a)]),_0x5a0aba(slotLight3,currentDirectBudget*LIGHTING_CONFIG[_0x4b4de1(0x229)][0x1],LIGHTING_CONFIG[_0x4b4de1(0x29a)],_0x3ffb25,_0x173fdf),totalRealLightsAnchored=0x1,totalLightsDetected=0x2,actualizarContadorLuces();else!slotLight4[_0x4b4de1(0x1ba)]&&slotLight4[_0x4b4de1(0x287)]===_0x4b4de1(0x1dc)&&(_0x5a0aba(slotLight2,0x0,LIGHTING_CONFIG[_0x4b4de1(0x29a)]),_0x5a0aba(slotLight3,currentDirectBudget*LIGHTING_CONFIG['weights_real_focus'][0x0],LIGHTING_CONFIG[_0x4b4de1(0x29a)]),_0x5a0aba(slotLight4,currentDirectBudget*LIGHTING_CONFIG[_0x4b4de1(0x2f9)][0x1],LIGHTING_CONFIG[_0x4b4de1(0x29a)],_0x3ffb25,_0x173fdf),totalRealLightsAnchored=0x2,totalLightsDetected=0x3,actualizarContadorLuces(),detectionPermanentlyStopped=!![]);}}else candidateDebounce[_0x4b4de1(0x2a2)]=![],candidateDebounce[_0x4b4de1(0x277)]=0x0;}}}const _0x4e8a91=!isDishSwitching&&_0x4a49e8-_0x44622d>=LIGHTING_CONFIG[_0x4b4de1(0x1f0)];if(_0x4e8a91){_0x44622d=_0x4a49e8;_0x56f3d7?_0x17b55e['filter']=_0x4b4de1(0x236):_0x17b55e['filter']=_0x4b4de1(0x299);_0x17b55e[_0x4b4de1(0x22b)]=LIGHTING_CONFIG[_0x4b4de1(0x2b2)],_0x17b55e['drawImage'](_0x202ec9,0x0,0x0,_0x337593,_0x337593),_0x17b55e[_0x4b4de1(0x22b)]=0x1,_0x17b55e['filter']='none',_0x1bf639['needsUpdate']=!![];const _0xbabff=cameraRT;cameraRT=pmremGenerator[_0x4b4de1(0x22a)](_0x1bf639);if(envMode===_0x4b4de1(0x38c))_0x41555c[_0x4b4de1(0x1cb)]=cameraRT[_0x4b4de1(0x370)];if(_0xbabff)_0xbabff['dispose']();}_activeCamera&&(_activeCamera[_0x4b4de1(0x1d1)](_0x173fdf),_activeCamera[_0x4b4de1(0x32f)](_0xaec035));carruselSlots[_0x4b4de1(0x216)](_0x9c33ce=>{const _0x2fb52f=_0x4b4de1;if(!_0x9c33ce[_0x2fb52f(0x354)])return;_0x9c33ce[_0x2fb52f(0x354)][_0x2fb52f(0x324)][_0x2fb52f(0x26f)][_0x2fb52f(0x378)](0x0,0x0,0x0);if(_0x9c33ce[_0x2fb52f(0x287)]===_0x2fb52f(0x223)||_0x9c33ce[_0x2fb52f(0x287)]==='fading_out'){const _0x25f001=_0x4a49e8-_0x9c33ce[_0x2fb52f(0x339)][_0x2fb52f(0x1e3)],_0x159e8a=Math[_0x2fb52f(0x24a)](0x1,_0x25f001/_0x9c33ce[_0x2fb52f(0x339)][_0x2fb52f(0x276)]);_0x9c33ce[_0x2fb52f(0x354)]['intensity']=_0x1df886[_0x2fb52f(0x26a)][_0x2fb52f(0x2ff)](_0x9c33ce[_0x2fb52f(0x339)][_0x2fb52f(0x36e)],_0x9c33ce[_0x2fb52f(0x339)][_0x2fb52f(0x283)],_0x159e8a),_0x159e8a>=0x1&&(_0x9c33ce[_0x2fb52f(0x339)]['destIntensity']<=0x0?(_0x9c33ce[_0x2fb52f(0x287)]='idle',_0x9c33ce['isAnchored']=![],_0x9c33ce[_0x2fb52f(0x354)][_0x2fb52f(0x2b7)]=0x0):(_0x9c33ce[_0x2fb52f(0x287)]=_0x2fb52f(0x2a2),_0x9c33ce[_0x2fb52f(0x1f7)]=_0x9c33ce[_0x2fb52f(0x339)]['destIntensity']));}else{if(_0x9c33ce[_0x2fb52f(0x287)]===_0x2fb52f(0x2a2)){const _0x46a902=_activeCamera?_0x173fdf[_0x2fb52f(0x21c)](_0x9c33ce[_0x2fb52f(0x322)])<LIGHTING_CONFIG['min_separation_angle']:!![],_0x3a3c6b=_0x46a902?_0x9c33ce[_0x2fb52f(0x1f7)]:_0x9c33ce[_0x2fb52f(0x1f7)]*LIGHTING_CONFIG[_0x2fb52f(0x2d5)],_0x395a9e=0x3e8/LIGHTING_CONFIG[_0x2fb52f(0x29a)],_0x2e3f58=0x1-Math[_0x2fb52f(0x349)](-_0x395a9e*_0x5af185);_0x9c33ce[_0x2fb52f(0x354)]['intensity']+=(_0x3a3c6b-_0x9c33ce[_0x2fb52f(0x354)]['intensity'])*_0x2e3f58;}else _0x9c33ce[_0x2fb52f(0x287)]===_0x2fb52f(0x1dc)&&(_0x9c33ce[_0x2fb52f(0x354)][_0x2fb52f(0x2b7)]=0x0);}});const _0x1806ac=0x1-Math[_0x4b4de1(0x349)](-LIGHTING_CONFIG['smoothing_rate']*_0x5af185);if(isNaN(_0x132718['toneMappingExposure']))_0x132718[_0x4b4de1(0x33d)]=0x1;_0x132718['toneMappingExposure']+=(_0x4f1c6c-_0x132718['toneMappingExposure'])*_0x1806ac;}catch(_0xddfbbd){}},0x32);}},0x1f4);}catch(_0x45b6d2){log(_0x2cf561(0x2ee)+_0x45b6d2['message']);}}if(window[_0x414517(0x2bb)]){const _i=ecs[_0x414517(0x39c)]['init'];ecs['application'][_0x414517(0x32c)]=_0x3ebe1a=>{const _0x2e6245=_0x414517;for(const _0x1dc7cf in _0x3ebe1a[_0x2e6245(0x330)]){const _0xba728b=_0x3ebe1a['objects'][_0x1dc7cf];if(_0xba728b['name']==='Directional\x20Light'){if(_0xba728b[_0x2e6245(0x354)])_0xba728b[_0x2e6245(0x354)][_0x2e6245(0x2b7)]=0x0;}_0xba728b[_0x2e6245(0x214)]===_0x2e6245(0x224)&&(_0xba728b[_0x2e6245(0x37f)]=[1.01,1.01,1.01]),_0xba728b[_0x2e6245(0x214)]===_0x2e6245(0x21a)&&(_0xba728b[_0x2e6245(0x275)]=_0xba728b[_0x2e6245(0x275)]||{},_0xba728b[_0x2e6245(0x275)][_0x2e6245(0x1da)]={'id':_0x2e6245(0x1da),'name':_0x2e6245(0x237),'parameters':{}},_0xba728b[_0x2e6245(0x2e1)]&&_0xba728b[_0x2e6245(0x2e1)]['xr']&&(_0xba728b[_0x2e6245(0x2e1)]['xr']['audio']=![]));}return _i['call'](ecs['application'],_0x3ebe1a);};}window[_0x414517(0x232)]=function(){const _0xa1106d=_0x414517,_0x1caf96=document[_0xa1106d(0x2fb)]('envToggle');if(!_scene)return;if(envMode===_0xa1106d(0x36c)){if(cameraRT)_scene[_0xa1106d(0x1cb)]=cameraRT['texture'];envMode=_0xa1106d(0x38c);if(_0x1caf96)_0x1caf96[_0xa1106d(0x26b)]='Env:\x20CAM';}else{if(envMode===_0xa1106d(0x38c)){_scene['environment']=null,envMode=_0xa1106d(0x308);if(_0x1caf96)_0x1caf96[_0xa1106d(0x26b)]=_0xa1106d(0x2e2);}else{if(originalEnv){_scene[_0xa1106d(0x1cb)]=originalEnv,envMode=_0xa1106d(0x36c);if(_0x1caf96)_0x1caf96[_0xa1106d(0x26b)]=_0xa1106d(0x1d2);}else{if(cameraRT){_scene[_0xa1106d(0x1cb)]=cameraRT['texture'],envMode=_0xa1106d(0x38c);if(_0x1caf96)_0x1caf96['innerText']=_0xa1106d(0x2d0);}else{_scene[_0xa1106d(0x1cb)]=null,envMode=_0xa1106d(0x308);if(_0x1caf96)_0x1caf96['innerText']=_0xa1106d(0x2e2);}}}}};const menuConfig=window[_0x414517(0x1c8)]||{'platos':[],'moneda':'€'},rawPlatos=menuConfig['platos']||[],totalToDisplay=menuConfig['totalPlatos']?Math[_0x414517(0x24a)](menuConfig[_0x414517(0x2b1)],rawPlatos[_0x414517(0x360)]):rawPlatos['length'],_dishesConfig=rawPlatos[_0x414517(0x202)](0x0,totalToDisplay),_modelsList=_dishesConfig[_0x414517(0x360)]>0x0?_dishesConfig[_0x414517(0x326)](_0xa6e0e7=>_0xa6e0e7[_0x414517(0x28c)]):[_0x414517(0x250),_0x414517(0x36f),_0x414517(0x26d),'Plato_04.glb',_0x414517(0x1f1),_0x414517(0x346),_0x414517(0x1c0),_0x414517(0x246),_0x414517(0x29e),_0x414517(0x2e8),_0x414517(0x24d),_0x414517(0x22e),_0x414517(0x23b),_0x414517(0x2a6),_0x414517(0x331)],symbol=menuConfig[_0x414517(0x20c)]||'€',_dishesData=_dishesConfig[_0x414517(0x360)]>0x0?_dishesConfig['map'](_0x30d749=>({'num':_0x30d749['id'],'name':_0x30d749[_0x414517(0x343)],'price':''[_0x414517(0x290)](_0x30d749['precio'])['concat'](symbol),'desc':_0x30d749[_0x414517(0x24c)]})):[{'num':'01','name':'Ensalada\x20César','price':_0x414517(0x2c5),'desc':_0x414517(0x219)}];let currentDishIndex=0x0;const savedIdx=sessionStorage[_0x414517(0x28b)](_0x414517(0x1e5));savedIdx!==null&&!isNaN(parseInt(savedIdx))&&(currentDishIndex=parseInt(savedIdx));const prevDishBtn=document[_0x414517(0x2fb)](_0x414517(0x25c)),nextDishBtn=document['getElementById'](_0x414517(0x2ea)),cambiarPlatoAR=_0x15de18=>{const _0x12e170=_0x414517;prevDishBtn['disabled']=!![],nextDishBtn[_0x12e170(0x2b8)]=!![],prevDishBtn[_0x12e170(0x27e)][_0x12e170(0x2c3)]=_0x12e170(0x299),nextDishBtn[_0x12e170(0x27e)][_0x12e170(0x2c3)]='none',prevDishBtn[_0x12e170(0x27e)][_0x12e170(0x33f)]=_0x12e170(0x299),nextDishBtn['style'][_0x12e170(0x33f)]='none',prevDishBtn[_0x12e170(0x27e)][_0x12e170(0x337)]='0',nextDishBtn['style'][_0x12e170(0x337)]='0';const _0x26ed45=document[_0x12e170(0x2fb)](_0x12e170(0x1ff));_0x26ed45&&(_0x26ed45['style']['display']=_0x12e170(0x299),_0x26ed45[_0x12e170(0x27e)][_0x12e170(0x337)]='0',_0x26ed45[_0x12e170(0x27e)][_0x12e170(0x2c3)]=_0x12e170(0x299)),isDishSwitching=!![],currentDishIndex=(currentDishIndex+_0x15de18+_modelsList[_0x12e170(0x360)])%_modelsList['length'],sessionStorage[_0x12e170(0x2c7)](_0x12e170(0x1e5),currentDishIndex),sessionStorage['setItem'](_0x12e170(0x280),'1'),actualizarDatosCardAR(),requestAnimationFrame(()=>{const _0x5c8827=_0x12e170;_ecsWorld&&_ecsWorld[_0x5c8827(0x1ec)][_0x5c8827(0x255)](_ecsWorld[_0x5c8827(0x1ec)][_0x5c8827(0x261)],_0x5c8827(0x316),{'modelSrc':_modelsList[currentDishIndex]});});};prevDishBtn['addEventListener'](_0x414517(0x357),()=>cambiarPlatoAR(-0x1)),nextDishBtn[_0x414517(0x26e)](_0x414517(0x357),()=>cambiarPlatoAR(0x1));const arCardModal=document['getElementById'](_0x414517(0x271)),infoDishBtn=document['getElementById'](_0x414517(0x294)),closeArCardBtn=document[_0x414517(0x2fb)](_0x414517(0x238)),arCardNumber=document[_0x414517(0x2fb)](_0x414517(0x2b6)),arCardTitle=document[_0x414517(0x2fb)](_0x414517(0x1fd)),arCardDesc=document[_0x414517(0x2fb)](_0x414517(0x317)),arCardPrice=document[_0x414517(0x2fb)]('arCardPrice'),captureContainer=document[_0x414517(0x2fb)]('captureContainer'),actualizarDatosCardAR=()=>{const _0x5ab9ad=_0x414517,_0x2bcdba=_dishesData[currentDishIndex]||_dishesData[0x0];if(arCardNumber)arCardNumber[_0x5ab9ad(0x26b)]=_0x2bcdba['num'];if(arCardTitle)arCardTitle[_0x5ab9ad(0x26b)]=_0x2bcdba[_0x5ab9ad(0x214)];if(arCardDesc)arCardDesc[_0x5ab9ad(0x215)]=_0x2bcdba['desc'];if(arCardPrice)arCardPrice[_0x5ab9ad(0x26b)]=_0x2bcdba[_0x5ab9ad(0x2cb)];},abrirCardAR=()=>{const _0x4c998e=_0x414517;actualizarDatosCardAR(),arCardModal['style'][_0x4c998e(0x33f)]=_0x4c998e(0x35f),requestAnimationFrame(()=>{const _0x436ef7=_0x4c998e;arCardModal[_0x436ef7(0x1f2)][_0x436ef7(0x2bc)](_0x436ef7(0x306));}),captureContainer&&(captureContainer[_0x4c998e(0x27e)][_0x4c998e(0x337)]='0',captureContainer[_0x4c998e(0x27e)][_0x4c998e(0x2c3)]=_0x4c998e(0x299));},cerrarCardAR=()=>{const _0x4aee2e=_0x414517;arCardModal[_0x4aee2e(0x1f2)][_0x4aee2e(0x2d9)](_0x4aee2e(0x306)),setTimeout(()=>{const _0x2dd8ff=_0x4aee2e;arCardModal[_0x2dd8ff(0x27e)][_0x2dd8ff(0x33f)]=_0x2dd8ff(0x299);},0x15e),captureContainer&&(captureContainer[_0x4aee2e(0x27e)][_0x4aee2e(0x337)]='1',captureContainer[_0x4aee2e(0x27e)][_0x4aee2e(0x2c3)]=_0x4aee2e(0x377));};if(infoDishBtn)infoDishBtn[_0x414517(0x26e)](_0x414517(0x357),abrirCardAR);if(closeArCardBtn)closeArCardBtn[_0x414517(0x26e)](_0x414517(0x357),cerrarCardAR);const arGestureHint=document['getElementById'](_0x414517(0x39a));let hasInteractedWithAR=sessionStorage['getItem'](_0x414517(0x36d))==='1',arHintTimer1=null,arHintTimer2=null,arHintTimer3=null,arHintTimer4=null;window[_0x414517(0x1d6)]=function(){const _0x190851=_0x414517;if(hasInteractedWithAR)return;hasInteractedWithAR=!![];try{sessionStorage['setItem'](_0x190851(0x36d),'1');}catch(_0x25c3fe){}clearTimeout(arHintTimer1),clearTimeout(arHintTimer2),clearTimeout(arHintTimer3),clearTimeout(arHintTimer4),arGestureHint&&(arGestureHint[_0x190851(0x1f2)]['remove'](_0x190851(0x2a9)),setTimeout(()=>arGestureHint[_0x190851(0x2d9)](),0x190));},window['iniciarHintGestosAR']=function(){const _0xc52eec=_0x414517;if(hasInteractedWithAR||!arGestureHint){if(arGestureHint)arGestureHint[_0xc52eec(0x2d9)]();return;}arHintTimer1=setTimeout(()=>{const _0x5a2e9a=_0xc52eec;arGestureHint[_0x5a2e9a(0x1f2)][_0x5a2e9a(0x2bc)](_0x5a2e9a(0x2a9)),arHintTimer2=setTimeout(()=>{const _0x165e65=_0x5a2e9a;arGestureHint[_0x165e65(0x1f2)][_0x165e65(0x2d9)](_0x165e65(0x2a9)),arHintTimer3=setTimeout(()=>{const _0x49a14b=_0x165e65;arGestureHint[_0x49a14b(0x1f2)][_0x49a14b(0x2bc)]('visible'),arHintTimer4=setTimeout(()=>{const _0xcf3e5f=_0x49a14b;arGestureHint[_0xcf3e5f(0x1f2)][_0xcf3e5f(0x2d9)](_0xcf3e5f(0x2a9)),hasInteractedWithAR=!![];try{sessionStorage[_0xcf3e5f(0x2c7)](_0xcf3e5f(0x36d),'1');}catch(_0x4f87ce){}setTimeout(()=>arGestureHint[_0xcf3e5f(0x2d9)](),0x190);},0xbb8);},0x1770);},0xbb8);},0xbb8);},window['addEventListener']('touchstart',_0x326b38=>{const _0x422549=_0x414517,_0x11c4e6=_0x422549(0x304)+_0x422549(0x2c1);if(_0x326b38['target'][_0x422549(0x394)](_0x11c4e6))return;isObjectPlaced&&window[_0x422549(0x1d6)]();},{'passive':!![]});const sessionCapturedMedia=[],selectedIndices=new Set();let currentViewerIndex=0x0;const shutterBtn=document[_0x414517(0x2fb)]('shutterBtn'),galleryThumbnailBtn=document[_0x414517(0x2fb)](_0x414517(0x20b)),galleryThumbImg=document[_0x414517(0x2fb)](_0x414517(0x1d5)),captureFlash=document[_0x414517(0x2fb)]('captureFlash'),freezeTravelCard=document[_0x414517(0x2fb)](_0x414517(0x227)),mediaViewerModal=document[_0x414517(0x2fb)]('mediaViewerModal'),closeViewerBtn=document[_0x414517(0x2fb)]('closeViewerBtn'),deleteCurrentMediaBtn=document[_0x414517(0x2fb)](_0x414517(0x2a3)),viewerPrevBtn=document[_0x414517(0x2fb)](_0x414517(0x376)),viewerNextBtn=document[_0x414517(0x2fb)]('viewerNextBtn'),viewerMediaContainer=document[_0x414517(0x2fb)](_0x414517(0x301)),mediaCounterTitle=document[_0x414517(0x2fb)]('mediaCounterTitle'),shareMediaBtn=document[_0x414517(0x2fb)]('shareMediaBtn'),shareBtnLabel=document[_0x414517(0x2fb)](_0x414517(0x369)),thumbnailStripContainer=document[_0x414517(0x2fb)](_0x414517(0x249));function dataURLtoFile(_0x453a58,_0x4d8111){const _0x606545=_0x414517,_0x2ba2bb=_0x453a58[_0x606545(0x309)](','),_0x239131=_0x2ba2bb[0x0][_0x606545(0x35d)](/:(.*?);/),_0xb668f=_0x239131?_0x239131[0x1]:_0x606545(0x296),_0x3a89d6=atob(_0x2ba2bb[0x1]);let _0x4a57e3=_0x3a89d6[_0x606545(0x360)];const _0x6c0877=new Uint8Array(_0x4a57e3);while(_0x4a57e3--){_0x6c0877[_0x4a57e3]=_0x3a89d6[_0x606545(0x38d)](_0x4a57e3);}return new File([_0x6c0877],_0x4d8111,{'type':_0xb668f});}const dispararAnimacionCaptura=_0x2d645c=>{const _0x1f3354=_0x414517;captureFlash[_0x1f3354(0x27e)][_0x1f3354(0x337)]='0.30',setTimeout(()=>{captureFlash['style']['opacity']='0';},0x50),freezeTravelCard['style']['backgroundImage']=_0x1f3354(0x302)[_0x1f3354(0x290)](_0x2d645c,')'),freezeTravelCard[_0x1f3354(0x27e)]['transition']=_0x1f3354(0x299),freezeTravelCard['style'][_0x1f3354(0x39b)]=_0x1f3354(0x1b5),freezeTravelCard[_0x1f3354(0x27e)][_0x1f3354(0x39e)]=_0x1f3354(0x1b5),freezeTravelCard[_0x1f3354(0x27e)][_0x1f3354(0x2e4)]=_0x1f3354(0x212),freezeTravelCard[_0x1f3354(0x27e)][_0x1f3354(0x384)]=_0x1f3354(0x285),freezeTravelCard[_0x1f3354(0x27e)]['borderRadius']=_0x1f3354(0x1b5),freezeTravelCard[_0x1f3354(0x27e)]['opacity']='1',void freezeTravelCard[_0x1f3354(0x1fe)],galleryThumbnailBtn[_0x1f3354(0x27e)][_0x1f3354(0x33f)]=_0x1f3354(0x1cf);const _0xcccb88=galleryThumbnailBtn[_0x1f3354(0x2e9)]();requestAnimationFrame(()=>{const _0x1b6153=_0x1f3354;freezeTravelCard[_0x1b6153(0x27e)]['transition']='all\x200.38s\x20cubic-bezier(0.2,\x200.9,\x200.3,\x201)',freezeTravelCard[_0x1b6153(0x27e)][_0x1b6153(0x39b)]=''[_0x1b6153(0x290)](_0xcccb88[_0x1b6153(0x39b)],'px'),freezeTravelCard[_0x1b6153(0x27e)][_0x1b6153(0x39e)]=''[_0x1b6153(0x290)](_0xcccb88['left'],'px'),freezeTravelCard[_0x1b6153(0x27e)][_0x1b6153(0x2e4)]=''[_0x1b6153(0x290)](_0xcccb88[_0x1b6153(0x2e4)],'px'),freezeTravelCard[_0x1b6153(0x27e)][_0x1b6153(0x384)]=''[_0x1b6153(0x290)](_0xcccb88[_0x1b6153(0x384)],'px'),freezeTravelCard[_0x1b6153(0x27e)][_0x1b6153(0x1d0)]=_0x1b6153(0x2ed),freezeTravelCard[_0x1b6153(0x27e)][_0x1b6153(0x337)]=_0x1b6153(0x2ca),setTimeout(()=>{const _0x64906e=_0x1b6153;freezeTravelCard[_0x64906e(0x27e)][_0x64906e(0x337)]='0',galleryThumbImg[_0x64906e(0x312)]=_0x2d645c;},0x17c);});},capturarYGuardarFoto=()=>{const _0x125cdc=_0x414517,_0x2e1ca7=document[_0x125cdc(0x20d)](_0x125cdc(0x201)),_0x408470=_renderer?_renderer['domElement']:null;if(!_0x2e1ca7||!_0x408470)return;_renderer&&_scene&&_activeCamera&&_renderer['render'](_scene,_activeCamera);const _0x563e97=Math[_0x125cdc(0x24a)](window[_0x125cdc(0x245)]||0x1,0x2),_0x48903c=Math[_0x125cdc(0x270)](window[_0x125cdc(0x29d)]*_0x563e97),_0x4a2868=Math['round'](window[_0x125cdc(0x323)]*_0x563e97),_0x5bbdcc=document[_0x125cdc(0x2b0)](_0x125cdc(0x382));_0x5bbdcc[_0x125cdc(0x2e4)]=_0x48903c,_0x5bbdcc[_0x125cdc(0x384)]=_0x4a2868;const _0x126410=_0x5bbdcc[_0x125cdc(0x230)]('2d'),_0x1f039b=_0x2e1ca7[_0x125cdc(0x1e1)]||_0x48903c,_0x5e9c00=_0x2e1ca7[_0x125cdc(0x30b)]||_0x4a2868;let _0x132e04=0x0,_0x1f2177=0x0,_0x118205=_0x1f039b,_0x164c92=_0x5e9c00;const _0x4575ca=_0x48903c/_0x4a2868,_0x419ed3=_0x1f039b/_0x5e9c00;_0x419ed3>_0x4575ca?(_0x118205=_0x5e9c00*_0x4575ca,_0x132e04=(_0x1f039b-_0x118205)/0x2):(_0x164c92=_0x1f039b/_0x4575ca,_0x1f2177=(_0x5e9c00-_0x164c92)/0x2);_0x126410[_0x125cdc(0x257)](_0x2e1ca7,_0x132e04,_0x1f2177,_0x118205,_0x164c92,0x0,0x0,_0x48903c,_0x4a2868),_0x126410[_0x125cdc(0x257)](_0x408470,0x0,0x0,_0x48903c,_0x4a2868);const _0x32f6b5=_0x5bbdcc[_0x125cdc(0x251)]('image/jpeg',0.85),_0x2f33e1=_0x125cdc(0x1b6)['concat'](Date[_0x125cdc(0x1c3)](),_0x125cdc(0x1bf)),_0x29f332=sessionCapturedMedia[_0x125cdc(0x360)];sessionCapturedMedia[_0x125cdc(0x320)]({'url':_0x32f6b5,'name':_0x2f33e1}),selectedIndices[_0x125cdc(0x2bc)](_0x29f332),dispararAnimacionCaptura(_0x32f6b5);const _0x3312de=document[_0x125cdc(0x2b0)]('a');_0x3312de[_0x125cdc(0x2fc)]=_0x32f6b5,_0x3312de[_0x125cdc(0x3a0)]=_0x2f33e1,document[_0x125cdc(0x388)][_0x125cdc(0x26c)](_0x3312de),_0x3312de[_0x125cdc(0x357)](),document[_0x125cdc(0x388)]['removeChild'](_0x3312de);};shutterBtn[_0x414517(0x26e)]('click',capturarYGuardarFoto);const renderizarTiraMiniaturas=()=>{const _0x598a92=_0x414517;thumbnailStripContainer[_0x598a92(0x215)]='',sessionCapturedMedia[_0x598a92(0x216)]((_0x4cc0fa,_0x2d813a)=>{const _0x1155a8=_0x598a92,_0x6dee04=document[_0x1155a8(0x2b0)]('div'),_0x64367=_0x2d813a===currentViewerIndex?_0x1155a8(0x2a2):'',_0x3f9e0f=selectedIndices[_0x1155a8(0x24f)](_0x2d813a)?_0x1155a8(0x234):'';_0x6dee04[_0x1155a8(0x336)]=_0x1155a8(0x335)[_0x1155a8(0x290)](_0x64367,'\x20')[_0x1155a8(0x290)](_0x3f9e0f);const _0x133d7b=document['createElement'](_0x1155a8(0x1d7));_0x133d7b[_0x1155a8(0x312)]=_0x4cc0fa['url'],_0x133d7b['className']='strip-thumb-img',_0x6dee04[_0x1155a8(0x26c)](_0x133d7b);const _0x229471=document[_0x1155a8(0x2b0)]('div');_0x229471[_0x1155a8(0x336)]=_0x1155a8(0x233),_0x229471[_0x1155a8(0x26e)](_0x1155a8(0x357),_0x1d1ebe=>{const _0x9b413c=_0x1155a8;_0x1d1ebe[_0x9b413c(0x243)](),selectedIndices[_0x9b413c(0x24f)](_0x2d813a)?selectedIndices[_0x9b413c(0x1e4)](_0x2d813a):selectedIndices['add'](_0x2d813a),actualizarBotonCompartir(),renderizarTiraMiniaturas();}),_0x6dee04['appendChild'](_0x229471),_0x6dee04['addEventListener'](_0x1155a8(0x357),()=>{currentViewerIndex=_0x2d813a,actualizarContenidoVisor();}),thumbnailStripContainer[_0x1155a8(0x26c)](_0x6dee04);}),actualizarBotonCompartir();},actualizarBotonCompartir=()=>{const _0x99f659=_0x414517,_0x22fa02=selectedIndices[_0x99f659(0x27a)];_0x22fa02<=0x1?shareBtnLabel[_0x99f659(0x26b)]=_0x99f659(0x1d8):shareBtnLabel[_0x99f659(0x26b)]=_0x99f659(0x2a0)[_0x99f659(0x290)](_0x22fa02,_0x99f659(0x23c));},actualizarContenidoVisor=()=>{const _0x1a1edf=_0x414517;if(sessionCapturedMedia[_0x1a1edf(0x360)]===0x0){cerrarVisorFotos(),galleryThumbnailBtn[_0x1a1edf(0x27e)][_0x1a1edf(0x33f)]='none';return;}currentViewerIndex=Math[_0x1a1edf(0x358)](0x0,Math[_0x1a1edf(0x24a)](currentViewerIndex,sessionCapturedMedia[_0x1a1edf(0x360)]-0x1));const _0x298149=sessionCapturedMedia[currentViewerIndex];mediaCounterTitle[_0x1a1edf(0x26b)]=_0x1a1edf(0x329)[_0x1a1edf(0x290)](currentViewerIndex+0x1,'\x20/\x20')[_0x1a1edf(0x290)](sessionCapturedMedia[_0x1a1edf(0x360)]),viewerMediaContainer[_0x1a1edf(0x215)]='';const _0x2d5dde=document[_0x1a1edf(0x2b0)](_0x1a1edf(0x1d7));_0x2d5dde[_0x1a1edf(0x312)]=_0x298149[_0x1a1edf(0x2f6)],viewerMediaContainer[_0x1a1edf(0x26c)](_0x2d5dde),viewerPrevBtn[_0x1a1edf(0x27e)][_0x1a1edf(0x33f)]=sessionCapturedMedia[_0x1a1edf(0x360)]>0x1?_0x1a1edf(0x1cf):'none',viewerNextBtn[_0x1a1edf(0x27e)][_0x1a1edf(0x33f)]=sessionCapturedMedia[_0x1a1edf(0x360)]>0x1?_0x1a1edf(0x1cf):_0x1a1edf(0x299),renderizarTiraMiniaturas();},abrirVisorFotos=()=>{const _0x3ad2e2=_0x414517;sessionCapturedMedia[_0x3ad2e2(0x360)]>0x0&&(currentViewerIndex=sessionCapturedMedia[_0x3ad2e2(0x360)]-0x1,history[_0x3ad2e2(0x220)]({'modalAbierto':!![]},''),actualizarContenidoVisor(),mediaViewerModal[_0x3ad2e2(0x27e)][_0x3ad2e2(0x33f)]=_0x3ad2e2(0x1cf));},cerrarVisorFotos=()=>{const _0x5de730=_0x414517;mediaViewerModal&&mediaViewerModal['style']['display']===_0x5de730(0x1cf)&&(history[_0x5de730(0x287)]&&history[_0x5de730(0x287)][_0x5de730(0x366)]?history[_0x5de730(0x398)]():mediaViewerModal[_0x5de730(0x27e)]['display']='none');};galleryThumbnailBtn[_0x414517(0x26e)](_0x414517(0x357),abrirVisorFotos),closeViewerBtn[_0x414517(0x26e)](_0x414517(0x357),cerrarVisorFotos),history['pushState']({'inAR':!![]},''),window[_0x414517(0x26e)](_0x414517(0x2fd),_0x36b28d=>{const _0xb64853=_0x414517;if(mediaViewerModal&&mediaViewerModal[_0xb64853(0x27e)][_0xb64853(0x33f)]==='flex'){mediaViewerModal['style']['display']=_0xb64853(0x299);return;}if(arCardModal&&arCardModal[_0xb64853(0x1f2)]['contains']('open')){cerrarCardAR(),history[_0xb64853(0x220)]({'inAR':!![]},'');return;}if(isIOS){const _0x3b0fec=document[_0xb64853(0x20d)]('video');if(_0x3b0fec){try{_0x3b0fec[_0xb64853(0x2cd)]();}catch(_0x4f2f03){}if(_0x3b0fec[_0xb64853(0x268)])try{_0x3b0fec[_0xb64853(0x268)]['getTracks']()['forEach'](_0x875254=>_0x875254[_0xb64853(0x298)]());}catch(_0x4d29aa){}}if(window[_0xb64853(0x327)])try{window[_0xb64853(0x327)]['stop']();}catch(_0x1c83f7){}}sessionStorage[_0xb64853(0x2c7)]('from_ar','1'),sessionStorage[_0xb64853(0x2c7)](_0xb64853(0x1e5),currentDishIndex),window[_0xb64853(0x307)]['replace'](_0xb64853(0x2c2));}),viewerPrevBtn[_0x414517(0x26e)](_0x414517(0x357),()=>{const _0x5dffad=_0x414517;currentViewerIndex=(currentViewerIndex-0x1+sessionCapturedMedia[_0x5dffad(0x360)])%sessionCapturedMedia[_0x5dffad(0x360)],actualizarContenidoVisor();}),viewerNextBtn[_0x414517(0x26e)](_0x414517(0x357),()=>{const _0x264471=_0x414517;currentViewerIndex=(currentViewerIndex+0x1)%sessionCapturedMedia[_0x264471(0x360)],actualizarContenidoVisor();}),deleteCurrentMediaBtn[_0x414517(0x26e)](_0x414517(0x357),()=>{const _0x357cf1=_0x414517;sessionCapturedMedia['splice'](currentViewerIndex,0x1),selectedIndices['delete'](currentViewerIndex);const _0x54ce83=new Set();selectedIndices[_0x357cf1(0x216)](_0x21d320=>{const _0x4ecee5=_0x357cf1;if(_0x21d320>currentViewerIndex)_0x54ce83[_0x4ecee5(0x2bc)](_0x21d320-0x1);else{if(_0x21d320<currentViewerIndex)_0x54ce83[_0x4ecee5(0x2bc)](_0x21d320);}}),selectedIndices[_0x357cf1(0x2c0)](),_0x54ce83['forEach'](_0x14aca2=>selectedIndices[_0x357cf1(0x2bc)](_0x14aca2)),sessionCapturedMedia[_0x357cf1(0x360)]===0x0?(cerrarVisorFotos(),galleryThumbnailBtn[_0x357cf1(0x27e)]['display']=_0x357cf1(0x299)):(galleryThumbImg[_0x357cf1(0x312)]=sessionCapturedMedia[sessionCapturedMedia[_0x357cf1(0x360)]-0x1][_0x357cf1(0x2f6)],actualizarContenidoVisor());}),shareMediaBtn['addEventListener'](_0x414517(0x357),async()=>{const _0x4125c1=_0x414517;if(sessionCapturedMedia[_0x4125c1(0x360)]===0x0)return;const _0x54c04e=selectedIndices[_0x4125c1(0x27a)]>0x0?Array[_0x4125c1(0x355)](selectedIndices):[currentViewerIndex];try{const _0x1f3b2a=_0x54c04e['map'](_0x47003f=>{const _0x36d1ce=_0x4125c1,_0x3d3721=sessionCapturedMedia[_0x47003f];return dataURLtoFile(_0x3d3721[_0x36d1ce(0x2f6)],_0x3d3721[_0x36d1ce(0x214)]);});navigator[_0x4125c1(0x391)]&&navigator[_0x4125c1(0x391)]({'files':_0x1f3b2a})&&await navigator[_0x4125c1(0x27d)]({'files':_0x1f3b2a});}catch(_0x314e29){}});</script>
+
+  <script src="bundle-world.js"></script>
+</body>
+</html>

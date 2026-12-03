@@ -1,0 +1,929 @@
+<!-- Versión: 9th_Design v5.54b (arreglando tamaño adaptativo de textos en menú principal) -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" 
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  
+  <meta name="theme-color" content="#040507">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  
+  <title>Menú 3D - Development</title>
+
+  <!-- Google Fonts: Fredoka Variable -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..600&display=swap" 
+        rel="stylesheet">
+
+  <!-- Archivo de Contenidos Centralizado -->
+  <script src="contents.js"></script>
+
+  <!-- Model Viewer Oficial de Google (Local) -->
+<script type="module" 
+        src="external/model-viewer.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       1. RESET Y VARIABLES GLOBALES
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    :root {
+      --color-btn: #BA0D36;
+      --color-btn-glow: rgba(186, 13, 54, 0.45);
+      --color-bg-base: #EEF2F6;
+      --color-text-active: #000000;
+      --color-text-muted: #1A1D24;
+      --font-fredoka: 'Fredoka', -apple-system, BlinkMacSystemFont, sans-serif;
+      --ease-webflow: cubic-bezier(0.25, 1, 0.5, 1);
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      background-color: #040507 !important;
+      color: var(--color-text-active);
+      font-family: var(--font-fredoka);
+      overflow: hidden;
+      position: fixed;
+      inset: 0;
+      color-scheme: dark;
+    }
+
+    body.is-ios {
+      overscroll-behavior-x: none;
+      touch-action: pan-y;
+    }
+
+    /* Bloqueador visual para posición vertical (Landscape Warning) */
+    #orientationBlocker {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #040507;
+      z-index: 1000005;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-family: var(--font-fredoka);
+      text-align: center;
+      padding: 24px;
+      box-sizing: border-box;
+      pointer-events: auto;
+    }
+
+    @media screen and (orientation: landscape) {
+      #orientationBlocker {
+        display: flex;
+      }
+    }
+
+    /* ==========================================================================
+       2. CONTENEDOR PRINCIPAL (v5.22: Base limpia v5.01 sin clip en Android)
+       ========================================================================== */
+    .app-container {
+      position: relative;
+      width: 100%;
+      max-width: 30rem;
+      height: 100dvh;
+      margin: 0 auto;
+      overflow-x: hidden;
+      overflow-y: hidden;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--color-bg-base);
+    }
+
+    body.is-ios .app-container {
+      overflow-x: clip;
+      touch-action: pan-y;
+      overscroll-behavior-x: none;
+    }
+
+    /* ==========================================================================
+       3. ZONA SUPERIOR: VISOR 3D Y BOTÓN AR
+       ========================================================================== */
+    .viewer-section {
+      position: relative;
+      z-index: 40;
+      width: 100%;
+      height: 40dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      background: radial-gradient(circle at 50% 60%, #171920 0%, #060709 88%);
+      border-bottom: 0.0625rem solid rgba(0, 0, 0, 0.12);
+      box-shadow: 0 0.25rem 1.25rem rgba(0, 0, 0, 0.18);
+    }
+
+    .viewer-slot {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Estilo del visor 3D (v5.22: Restauración de filtros probados y ACES nativo) */
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    body.is-ios model-viewer {
+      filter: saturate(0.95) contrast(0.95);
+    }
+
+    body:not(.is-ios) model-viewer {
+      filter: saturate(0.87) contrast(0.88);
+    }
+
+    /* Flechas de navegación (-10% = 36px × 36px, font 23px) */
+    .ar-nav-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      color: white;
+      font-family: sans-serif;
+      font-size: 23px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      cursor: pointer;
+      pointer-events: auto !important;
+      outline: none;
+      transition: background 0.2s, transform 0.1s, opacity 0.2s;
+    }
+    .ar-nav-arrow:active {
+      background: rgba(255, 255, 255, 0.45);
+      transform: translateY(-50%) scale(0.92);
+    }
+
+    /* Icono flotante indicador de gestos (v5.22: Animación pausada mientras está oculto) */
+    .gesture-hint-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 45;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .gesture-hint-overlay.visible {
+      opacity: 1;
+    }
+    .gesture-hint-overlay:not(.visible) .gesture-hint-icon {
+      animation-play-state: paused;
+    }
+    .gesture-hint-overlay.visible .gesture-hint-icon {
+      animation-play-state: running;
+    }
+    .gesture-hint-icon {
+      width: 39px;
+      height: 39px;
+      filter: drop-shadow(0 2px 8px rgba(0,0,0,0.6));
+      animation: gestureSweep 2.2s ease-in-out infinite;
+    }
+    @keyframes gestureSweep {
+      0% { transform: scale(0.92) translateX(-19px) rotate(-7deg); opacity: 0.85; }
+      40% { transform: scale(1.0) translateX(0px) rotate(0deg); opacity: 1; }
+      70% { transform: scale(0.98) translateX(19px) rotate(7deg); opacity: 0.95; }
+      100% { transform: scale(0.92) translateX(-19px) rotate(-7deg); opacity: 0.85; }
+    }
+
+    /* Botón "Ver en tu mesa" */
+    .btn-ar {
+      position: absolute;
+      bottom: -1.2rem;
+      z-index: 50;
+      background-color: var(--color-btn);
+      color: #FFFFFF;
+      font-family: var(--font-fredoka);
+      font-variation-settings: "wdth" 105, "wght" 400;
+      font-size: 1.02rem;
+      letter-spacing: 0.02rem;
+      padding: 0.7rem 1.75rem;
+      border-radius: 0.65rem;
+      border: none;
+      outline: none;
+      cursor: pointer;
+      box-shadow: 0 0.25rem 1.125rem var(--color-btn-glow);
+      transition: transform 0.15s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-ar span {
+      display: inline-block;
+      transform: translateY(-0.125rem);
+    }
+
+    .btn-ar:active {
+      transform: scale(0.96);
+      filter: brightness(1.15);
+    }
+
+    /* ==========================================================================
+       4. ZONA INFERIOR: CERÁMICA 3D (3 CAPAS CON +5% ESCALA Y LUZ A 225°)
+       ========================================================================== */
+    .menu-section {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      padding-top: 1.5rem;
+      background: radial-gradient(circle at 50% 45%, #F8FAFC 0%, #E2E8EE 100%);
+    }
+
+    /* Escenario cinético */
+    .ceramic-viewport {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    /* Capas cerámicas con caída continua y luz a 90° */
+    .ceramic-layer {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform-origin: center center;
+      transform: translate(-50%, -50%) rotate(225deg) scale(1);
+      will-change: transform;
+      background: linear-gradient(
+        90deg, 
+        #CCD6E0 0%, 
+        #DCE4EC 25%, 
+        #E8EFF5 50%, 
+        #F5F8FA 78%, 
+        #FFFFFF 100%
+      );
+    }
+
+    /* CAPA 1: Terraza central (+5% escala: 16.73rem × 12.53rem) */
+    .layer-1 {
+      width: 16.734rem;
+      height: 12.534rem;
+      border-radius: 2.8875rem;
+      z-index: 5;
+      box-shadow: 
+        0.5rem 0.875rem 1.5rem rgba(18, 25, 40, 0.08),
+        0.125rem 0.25rem 0.5rem rgba(18, 25, 40, 0.03),
+        inset -0.75rem -0.75rem 2rem rgba(255, 255, 255, 0.90),
+        inset 0.75rem 0.75rem 2rem rgba(165, 180, 198, 0.35);
+    }
+
+    /* CAPA 2: Terraza 1 (+5% escala: 22.51rem × 18.375rem) */
+    .layer-2 {
+      width: 22.51rem;
+      height: 18.375rem;
+      border-radius: 5.25rem;
+      z-index: 4;
+      box-shadow: 
+        0.75rem 1.125rem 1.875rem rgba(18, 25, 40, 0.065),
+        0.1875rem 0.3125rem 0.625rem rgba(18, 25, 40, 0.025),
+        inset -1rem -1rem 2.5rem rgba(255, 255, 255, 0.85),
+        inset 1rem 1rem 2.5rem rgba(165, 180, 198, 0.30);
+    }
+
+    /* CAPA 3: Terraza 2 (+5% escala: 28.35rem × 24.15rem) */
+    .layer-3 {
+      width: 28.35rem;
+      height: 24.15rem;
+      border-radius: 8.1375rem;
+      z-index: 3;
+      box-shadow: 
+        1rem 1.5rem 2.375rem rgba(18, 25, 40, 0.05),
+        0.25rem 0.4375rem 0.875rem rgba(18, 25, 40, 0.02),
+        inset -1.25rem -1.25rem 3rem rgba(255, 255, 255, 0.80),
+        inset 1.25rem 1.25rem 3rem rgba(165, 180, 198, 0.25);
+    }
+
+    /* Fades de scroll */
+    .fade-top, .fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2.75rem;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .fade-top {
+      top: 0;
+      background: linear-gradient(
+        to bottom, 
+        rgba(248, 250, 252, 0.95) 15%, 
+        rgba(248, 250, 252, 0) 100%
+      );
+    }
+
+    .fade-bottom {
+      bottom: 0;
+      background: linear-gradient(
+        to top, 
+        rgba(226, 232, 238, 0.95) 20%, 
+        rgba(226, 232, 238, 0) 100%
+      );
+    }
+
+    /* ==========================================================================
+       5. LISTA DE PLATOS Y CARD FLUIDA (v5.22: blur a 3px optimizado)
+       ========================================================================== */
+    .menu-list {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      list-style: none;
+      padding: 0.8rem 0 0.8rem 0;
+      scrollbar-width: none;
+    }
+
+    body.is-ios .menu-list {
+      overflow-x: clip;
+      touch-action: pan-y;
+      overscroll-behavior-x: none;
+    }
+
+    .menu-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* Inyección dinámica matemática de altura (INMUTABLE) */
+    .menu-list.has-expanded {
+      padding-bottom: calc(60dvh - 3.25rem) !important;
+    }
+
+    /* FILA BASE */
+    .menu-item {
+      position: relative;
+      width: 100%;
+      height: 3.25rem;
+      cursor: pointer;
+      z-index: 10;
+      margin: 0;
+      transition: height 0.38s var(--ease-webflow);
+    }
+
+    /* CARD EXPANDIDA */
+    .menu-item.expanded {
+      height: 14.8rem;
+      z-index: 30;
+      margin: 0;
+    }
+
+    /* 1. SOMBRA AMBIENTAL (CONTRACCIÓN HORIZONTAL INSTANTÁNEA 0.06s) */
+    .glass-shadow {
+      position: absolute;
+      left: 2rem;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 0;
+      opacity: 0;
+      pointer-events: none;
+      box-shadow: 
+        0 0.875rem 1.75rem rgba(18, 25, 40, 0.12),
+        0 0.25rem 0.625rem rgba(18, 25, 40, 0.06);
+      transition: opacity 0.35s var(--ease-webflow), 
+                  right 0.06s ease-out, 
+                  border-radius 0.06s ease-out;
+      z-index: 2;
+    }
+
+    .menu-item.active .glass-shadow {
+      opacity: 1;
+    }
+
+    .menu-item.expanded .glass-shadow {
+      left: 2rem;
+      right: 2rem;
+      border-radius: 0.875rem;
+      box-shadow: 
+        0 1.125rem 2.25rem rgba(18, 25, 40, 0.14),
+        0 0.375rem 0.875rem rgba(18, 25, 40, 0.08);
+    }
+
+    /* 2. CÁUSTICA 1 (EXTERIOR): GRADIENTE ALFA PURO */
+    .caustic-bg {
+      position: absolute;
+      right: 1.5rem;
+      bottom: -0.75rem;
+      width: 8.5rem;
+      height: 1.6rem;
+      border-radius: 50%;
+      background: radial-gradient(
+        ellipse at 50% 50%, 
+        rgba(255, 255, 255, 0.95) 0%, 
+        rgba(255, 255, 255, 0.60) 30%, 
+        rgba(255, 255, 255, 0.18) 60%, 
+        transparent 80%
+      );
+      filter: blur(0.15rem);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s var(--ease-webflow), 
+                  transform 0.35s var(--ease-webflow);
+      z-index: 4;
+    }
+
+    .menu-item.active .caustic-bg {
+      opacity: 1;
+      transform: translateY(0.0625rem) scale(1.10);
+    }
+
+    .menu-item.expanded .caustic-bg {
+      right: 3.2rem;
+      bottom: -0.5rem;
+    }
+
+    /* 3. CRISTAL LÍQUIDO (v5.22: BLUR A 3px COMO EN v5.01) */
+    .glass-overlay {
+      position: absolute;
+      left: 2rem;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 0;
+      background: linear-gradient(
+        90deg, 
+        rgba(255, 255, 255, 0.40) 0%, 
+        rgba(255, 255, 255, 0.18) 55%, 
+        rgba(255, 255, 255, 0.03) 100%
+      );
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+      box-shadow: 
+        0 0.5rem 1.5rem rgba(18, 25, 40, 0.06),
+        inset 0.09375rem 0.125rem 0.1875rem rgba(255, 255, 255, 0.92),
+        inset -0.09375rem -0.125rem 0.25rem rgba(18, 25, 40, 0.04);
+      transition: opacity 0.35s var(--ease-webflow), 
+                  right 0.06s ease-out, 
+                  border-radius 0.06s ease-out;
+      z-index: 5;
+    }
+
+    .menu-item.active .glass-overlay {
+      opacity: 1;
+    }
+
+    .menu-item.expanded .glass-overlay {
+      left: 2rem;
+      right: 2rem;
+      border-radius: 0.875rem;
+    }
+
+    /* 4. CÁUSTICA 2 (INTERIOR): GRADIENTE ALFA PURO */
+    .caustic-glass {
+      position: absolute;
+      right: 1.5rem;
+      bottom: 0.3rem;
+      width: 8rem;
+      height: 1.4rem;
+      border-radius: 50%;
+      background: radial-gradient(
+        ellipse at 50% 50%, 
+        rgba(255, 255, 255, 0.85) 0%, 
+        rgba(255, 255, 255, 0.45) 35%, 
+        rgba(255, 255, 255, 0.12) 65%, 
+        transparent 85%
+      );
+      filter: blur(0.12rem);
+      opacity: 0.95;
+      pointer-events: none;
+    }
+
+    /* ESPECULARES */
+    .specular-top, .specular-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 0.0625rem;
+      transform: scaleY(0.5);
+      pointer-events: none;
+    }
+
+    .specular-top {
+      top: 0;
+      background: linear-gradient(
+        90deg, 
+        transparent 0%, 
+        rgba(255, 255, 255, 0.95) 35%, 
+        rgba(0, 0, 0, 0.05) 70%, 
+        transparent 100%
+      );
+    }
+
+    .specular-bottom {
+      bottom: 0;
+      background: linear-gradient(
+        90deg, 
+        transparent 0%, 
+        rgba(255, 255, 255, 0.90) 35%, 
+        rgba(0, 0, 0, 0.04) 70%, 
+        transparent 100%
+      );
+    }
+
+    /* LÍNEA ROJA: SALIDA INSTANTÁNEA (0.06s) AL EXPANDIR */
+    .red-indicator {
+      position: absolute;
+      left: 1.65rem;
+      top: 0;
+      height: 3.25rem;
+      width: 0.29375rem;
+      background-color: var(--color-btn);
+      box-shadow: 0 0 0.625rem rgba(186, 13, 54, 0.45);
+      opacity: 0;
+      transition: opacity 0.18s ease-out;
+      z-index: 15;
+    }
+
+    .menu-item.active .red-indicator {
+      opacity: 1;
+    }
+
+    .menu-item.expanded .red-indicator {
+      opacity: 0 !important;
+      transition: opacity 0.06s ease-out;
+    }
+
+    /* ESTRUCTURA INTERIOR */
+    .item-wrapper {
+      position: relative;
+      z-index: 20;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* CABECERA */
+    .item-header {
+      position: relative;
+      height: 3.25rem;
+      min-height: 3.25rem;
+      display: flex;
+      align-items: center;
+      padding: 0 3.2rem 0 1.5rem; /* <--- CAMBIO AQUÍ: Ampliamos el margen derecho a 3.2rem para blindar los 5-6px del icono */
+      transition: transform 0.35s var(--ease-webflow);
+    }
+
+    .menu-item.active .item-header,
+    .menu-item.expanded .item-header {
+      transform: translateX(2.4rem);
+    }
+
+    /* Número */
+    .item-number {
+      font-size: 0.68rem;
+      font-variation-settings: "wdth" 100, "wght" 300;
+      color: var(--color-text-muted);
+      margin-right: 1.1rem;
+      letter-spacing: 0.03125rem;
+      width: 1.4rem;
+      opacity: 0.40;
+      transition: opacity 0.35s var(--ease-webflow), 
+                  color 0.35s var(--ease-webflow);
+    }
+
+    .menu-item.active .item-number {
+      opacity: 0.75;
+      color: var(--color-text-active);
+    }
+
+    /* Nombre */
+    .item-name {
+      font-size: 1.0rem;
+      line-height: 1.2;
+      font-variation-settings: "wdth" 125, "wght" 400;
+      letter-spacing: 0.02rem;
+      color: var(--color-text-muted);
+      opacity: 0.60;
+      flex: 1;
+      min-width: 0;          /* <--- Impide que el texto empuje la caja por la fuerza */
+      padding-right: 1.8rem; /* <--- AÑADE ÚNICAMENTE ESTA LÍNEA AQUÍ */
+      white-space: normal;   /* <--- Permite salto de línea solo si es estructuralmente necesario (como el confit) */
+      overflow-wrap: break-word; 
+      hyphens: none;         /* <--- PROHIBIDO cortar palabras con guiones */
+      transition: 
+        opacity 0.35s var(--ease-webflow),
+        color 0.35s var(--ease-webflow),
+        font-variation-settings 0.35s var(--ease-webflow),
+        text-shadow 0.35s var(--ease-webflow);
+    }
+
+     /* Reducción ultra-sutil y progresiva solo para pantallas muy estrechas */
+    @media screen and (max-width: 375px) {
+      .item-name {
+        font-size: 0.95rem; 
+        letter-spacing: 0.012rem; 
+      }
+    }
+
+    .menu-item.active .item-name {
+      opacity: 1;
+      color: var(--color-text-active);
+      font-variation-settings: "wdth" 125, "wght" 500;
+      text-shadow: 0 0.0625rem 0.125rem rgba(255, 255, 255, 0.8);
+    }
+
+    /* ZONA DERECHA: HAMBURGUESA */
+    .item-meta {
+      position: absolute;
+      right: 2.4rem;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.8rem;
+    }
+
+    /* ICONO "MÁS INFO" (ANIMACIÓN SIMÉTRICA REVERSIBLE EN 0.18s) */
+    .more-info-icon {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 0.22rem;
+      width: 1.4rem;
+      height: 1.4rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1);
+      transition: opacity 0.18s var(--ease-webflow), 
+                  transform 0.18s var(--ease-webflow);
+    }
+
+    .more-info-icon .bar {
+      width: 0.9375rem;
+      height: 0.15rem;
+      background-color: rgba(0, 0, 0, 0.70);
+      border-radius: 0.125rem;
+    }
+
+    .menu-item.active .more-info-icon {
+      opacity: 0.80;
+      transform: scale(1);
+    }
+
+    .menu-item.expanded .more-info-icon {
+      opacity: 0;
+      transform: scale(0.6);
+      transition: opacity 0.18s var(--ease-webflow), 
+                  transform 0.18s var(--ease-webflow);
+    }
+
+    /* CUERPO DEL CARD */
+    .card-body {
+      position: relative;
+      padding: 0.2rem 2.8rem 1.4rem 3.9rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-0.25rem);
+      transition: opacity 0.16s ease-out 0s, 
+                  transform 0.16s ease-out 0s;
+    }
+
+    .menu-item.expanded .card-body {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+      transition: opacity 0.18s ease-out 0.18s, 
+                  transform 0.18s ease-out 0.18s;
+    }
+
+    /* CONTENEDOR DE SCROLL */
+    .card-scroll-container {
+      position: relative;
+      width: 100%;
+      height: 8.8rem;
+    }
+
+    /* Fade superior recortado a la mitad de altura (~6% arriba frente a 28% abajo) */
+    .card-scroll-wrap {
+      height: 100%;
+      overflow-y: auto;
+      padding-right: 1.6rem;
+      padding-bottom: 2.6rem;
+      -webkit-mask-image: linear-gradient(
+        to bottom, 
+        transparent 0%, 
+        black 6%, 
+        black 72%, 
+        transparent 100%
+      );
+      mask-image: linear-gradient(
+        to bottom, 
+        transparent 0%, 
+        black 6%, 
+        black 72%, 
+        transparent 100%
+      );
+      scrollbar-width: none;
+    }
+
+    .card-scroll-wrap::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* PISTA CON LÍNEA GUÍA OSCURA */
+    .card-scroll-track {
+      position: absolute;
+      right: 0.3rem;
+      top: 0.2rem;
+      bottom: 2.6rem;
+      width: 0.6rem;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .card-scroll-track::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0.10rem;
+      background-color: rgba(0, 0, 0, 0.14);
+      border-radius: 0.05rem;
+    }
+
+    /* Bolita con área táctil ampliada (~36px) mediante pseudo-elemento */
+    .card-scroll-dot {
+      width: 0.58rem;
+      height: 0.58rem;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 
+        0 0.0625rem 0.3rem rgba(0, 0, 0, 0.45),
+        inset 0 0 0.0625rem rgba(255, 255, 255, 0.95);
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translate(-50%, 0);
+      will-change: transform;
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .card-scroll-dot::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 50%;
+    }
+
+    /* TEXTO DESCRIPTIVO */
+    .card-text {
+      font-size: 0.92rem;
+      line-height: 1.54;
+      letter-spacing: 0.0125rem;
+      color: #1A1D24;
+      font-variation-settings: "wdth" 105, "wght" 400;
+      text-shadow: 0 0.0625rem 0.0625rem rgba(255, 255, 255, 0.85);
+      max-width: 86%;
+    }
+
+    /* PRECIO */
+    .card-price {
+      position: absolute;
+      right: 3.2rem;
+      bottom: calc(1.2rem - 10px);
+      font-size: 2.10rem;
+      font-family: var(--font-fredoka);
+      font-variation-settings: "wdth" 105, "wght" 300;
+      color: #000000;
+      letter-spacing: 0.02rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(0.2rem);
+      transition: opacity 0.18s ease-out 0s, 
+                  transform 0.18s ease-out 0s;
+      z-index: 25;
+    }
+
+    .menu-item.expanded .card-price {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.18s ease-out 0.20s, 
+                  transform 0.18s ease-out 0.20s;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Bloqueador visual para posición vertical (Landscape Warning) -->
+  <div id="orientationBlocker">
+    <svg viewBox="0 0 24 24" width="48" height="48" fill="none" 
+         stroke="currentColor" stroke-width="2" stroke-linecap="round" 
+         stroke-linejoin="round" style="margin-bottom:16px;">
+      <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+      <line x1="12" y1="18" x2="12.01" y2="18"></line>
+      <path d="M17 6h2a2 2 0 0 1 2 2v2"></path>
+      <path d="M7 6H5a2 2 0 0 0-2 2v2"></path>
+    </svg>
+    <div style="font-size:18px; font-weight:bold; margin-bottom:8px;">Gira tu dispositivo</div>
+    <div style="font-size:14px; opacity:0.8;">Por favor, coloca el teléfono en posición vertical para continuar.</div>
+  </div>
+
+  <main class="app-container">
+
+    <!-- ZONA SUPERIOR: Visor 3D dinámico + Botón AR + Flechas AR -->
+    <section class="viewer-section" id="viewerSection">
+      
+      <!-- Flechas de navegación (-10% escala = 36px) -->
+      <button id="prevDishBtn" class="ar-nav-arrow" style="left:12px;" aria-label="Plato anterior">&#8249;</button>
+      <button id="nextDishBtn" class="ar-nav-arrow" style="right:12px;" aria-label="Plato siguiente">&#8250;</button>
+
+      <!-- Slot dinámico para model-viewer -->
+      <div class="viewer-slot" id="viewerSlot"></div>
+
+      <!-- Icono flotante con animación de barrido (-15% escala = 39px) -->
+      <div class="gesture-hint-overlay" id="gestureHint">
+        <svg viewBox="0 0 48 48" fill="none" class="gesture-hint-icon">
+          <path d="M19 16V9a3 3 0 0 1 6 0v12" stroke="#FFFFFF" stroke-width="2.5" 
+                stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M25 19a3 3 0 0 1 6 0v2" stroke="#FFFFFF" stroke-width="2.5" 
+                stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M31 20a3 3 0 0 1 6 0v4c0 7-5 13-12 13s-11-5-11-10v-5a3 3 0 0 1 6 0v-2" 
+                stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 28a16 16 0 0 1 24 0" stroke="#00e5ff" stroke-width="2" 
+                stroke-linecap="round" stroke-dasharray="2 3" opacity="0.85"/>
+        </svg>
+      </div>
+
+      <button type="button" class="btn-ar" id="btn-ar"><span>Ver en tu mesa</span></button>
+    </section>
+
+    <!-- ZONA INFERIOR: Topografía Cerámica 3D (3 Capas al +5%) y Menú -->
+    <section class="menu-section">
+      
+      <!-- 3 Terrazas de Cerámica Concéntricas -->
+      <div class="ceramic-viewport" id="ceramic-viewport">
+        <div class="ceramic-layer layer-3"></div>
+        <div class="ceramic-layer layer-2"></div>
+        <div class="ceramic-layer layer-1"></div>
+      </div>
+
+      <!-- Fades de scroll superior e inferior -->
+      <div class="fade-top"></div>
+      <div class="fade-bottom"></div>
+
+      <!-- Lista dinámica de platos inyectada automáticamente desde contents.js -->
+      <ul class="menu-list" id="menu-list"></ul>
+    </section>
+
+  </main>
+
+  <script>function _0x5e31(_0x2365cb,_0x59bc37){_0x2365cb=_0x2365cb-0x179;const _0x5243ad=_0x8c29();let _0x23eba5=_0x5243ad[_0x2365cb];if(_0x5e31['roBFhO']===undefined){var _0x3f1fea=function(_0x3dbbb0){const _0x20e742='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=';let _0x311dc3='',_0x49fde5='',_0x231003=_0x311dc3+_0x3f1fea,_0x5a1af5=(''+function(){return 0x0;})['indexOf']('\x0a')!==-0x1;for(let _0xd058e7=0x0,_0x5daf75,_0x3c6552,_0x8a3561=0x0;_0x3c6552=_0x3dbbb0['charAt'](_0x8a3561++);~_0x3c6552&&(_0x5daf75=_0xd058e7%0x4?_0x5daf75*0x40+_0x3c6552:_0x3c6552,_0xd058e7++%0x4)?_0x311dc3+=_0x5a1af5||_0x231003['charCodeAt'](_0x8a3561+0xa)-0xa!==0x0?String['fromCharCode'](0xff&_0x5daf75>>(-0x2*_0xd058e7&0x6)):_0xd058e7:0x0){_0x3c6552=_0x20e742['indexOf'](_0x3c6552);}for(let _0x37db62=0x0,_0xb213bc=_0x311dc3['length'];_0x37db62<_0xb213bc;_0x37db62++){_0x49fde5+='%'+('00'+_0x311dc3['charCodeAt'](_0x37db62)['toString'](0x10))['slice'](-0x2);}return decodeURIComponent(_0x49fde5);};_0x5e31['Ukoaus']=_0x3f1fea,_0x5e31['vEhrSC']={},_0x5e31['roBFhO']=!![];}const _0x3b0f22=_0x5243ad[0x0];_0x5e31['AuvYIc']!==_0x3b0f22&&(_0x5e31['vEhrSC']={},_0x5e31['AuvYIc']=_0x3b0f22);const _0x5ddf61=_0x5e31['vEhrSC'][_0x2365cb];if(_0x5ddf61===undefined){const _0x2d217c=function(_0x17d2f5){this['gjjcwY']=_0x17d2f5,this['mgKoTA']=[0x1,0x0,0x0],this['emMsSp']=function(){return'newState';},this['mGMtil']='\x5c\x77\x2b\x20\x2a\x5c\x28\x5c\x29\x20\x2a\x7b\x5c\x77\x2b\x20\x2a',this['xHenHz']='\x5b\x27\x7c\x22\x5d\x2e\x2b\x5b\x27\x7c\x22\x5d\x3b\x3f\x20\x2a\x7d';};_0x2d217c['prototype']['eHBAbE']=function(){const _0x172ecc=new RegExp(this['mGMtil']+this['xHenHz']),_0x39b6de=_0x172ecc['test'](this['emMsSp']['toString']())?--this['mgKoTA'][0x1]:--this['mgKoTA'][0x0];return this['VdDkPk'](_0x39b6de);},_0x2d217c['prototype']['VdDkPk']=function(_0x408753){if(!Boolean(~_0x408753))return _0x408753;return this['EXzoPx'](this['gjjcwY']);},_0x2d217c['prototype']['EXzoPx']=function(_0x52709d){for(let _0x288547=0x0,_0x2013ff=this['mgKoTA']['length'];_0x288547<_0x2013ff;_0x288547++){this['mgKoTA']['push'](Math['round'](Math['random']())),_0x2013ff=this['mgKoTA']['length'];}return _0x52709d(this['mgKoTA'][0x0]);},(''+function(){return 0x0;})['indexOf']('\x0a')===-0x1&&new _0x2d217c(_0x5e31)['eHBAbE'](),_0x23eba5=_0x5e31['Ukoaus'](_0x23eba5),_0x5e31['vEhrSC'][_0x2365cb]=_0x23eba5;}else _0x23eba5=_0x5ddf61;return _0x23eba5;}const _0x59887e=_0x5e31;(function(_0x1b5571,_0x4af84c){const _0x1f7224=_0x5e31,_0x3edf75=_0x1b5571();while(!![]){try{const _0xde45eb=-parseInt(_0x1f7224(0x19b))/0x1+-parseInt(_0x1f7224(0x1d8))/0x2+-parseInt(_0x1f7224(0x182))/0x3*(parseInt(_0x1f7224(0x1d7))/0x4)+parseInt(_0x1f7224(0x18d))/0x5*(parseInt(_0x1f7224(0x1b9))/0x6)+parseInt(_0x1f7224(0x1b8))/0x7+parseInt(_0x1f7224(0x1d5))/0x8+-parseInt(_0x1f7224(0x1ab))/0x9*(parseInt(_0x1f7224(0x1f4))/0xa);if(_0xde45eb===_0x4af84c)break;else _0x3edf75['push'](_0x3edf75['shift']());}catch(_0xa157a1){_0x3edf75['push'](_0x3edf75['shift']());}}}(_0x8c29,0xb4bfa));const _0x510486=(function(){let _0x377e07=!![];return function(_0x12253f,_0x4fe176){const _0x426a59=_0x377e07?function(){const _0x204626=_0x5e31;if(_0x4fe176){const _0x5c1c22=_0x4fe176[_0x204626(0x1b2)](_0x12253f,arguments);return _0x4fe176=null,_0x5c1c22;}}:function(){};return _0x377e07=![],_0x426a59;};}()),_0x2aec58=_0x510486(this,function(){const _0x57abf2=_0x5e31;if(_0x2aec58[_0x57abf2(0x220)]()['toString']()['indexOf']('\x0a')!==-0x1)return;return _0x2aec58[_0x57abf2(0x1c2)]()[_0x57abf2(0x1f0)]('(((.+)+)+)+$')[_0x57abf2(0x1c2)]()['constructor'](_0x2aec58)['search'](_0x57abf2(0x1ce));});_0x2aec58();const _0x3f1fea=(function(){let _0x50027e=!![];return function(_0x361254,_0xf05b2a){const _0x3cd8f5=_0x50027e?function(){const _0xe31d44=_0x5e31;if(_0xf05b2a){const _0x29587a=_0xf05b2a[_0xe31d44(0x1b2)](_0x361254,arguments);return _0xf05b2a=null,_0x29587a;}}:function(){};return _0x50027e=![],_0x3cd8f5;};}()),_0x23eba5=_0x3f1fea(this,function(){const _0x552fd7=_0x5e31,_0x1b0bdc=function(){const _0x304e48=_0x5e31;let _0x28813b;try{_0x28813b=Function(_0x304e48(0x21d)+'{}.constructor(\x22return\x20this\x22)(\x20)'+');')();}catch(_0x129333){_0x28813b=window;}return _0x28813b;},_0x58a8bb=_0x1b0bdc(),_0x568996=new RegExp(_0x552fd7(0x1bc),'g'),_0x246240=_0x552fd7(0x1d0)[_0x552fd7(0x1fa)](_0x568996,'')[_0x552fd7(0x21e)](';');let _0x164ef1,_0x3cbf6c,_0x2579b3,_0x2168fa;const _0x335bdb=function(_0x87a31b,_0x28dbfe,_0x2a827e){const _0x456f89=_0x552fd7;if(_0x87a31b['length']!=_0x28dbfe)return![];for(let _0x4d941f=0x0;_0x4d941f<_0x28dbfe;_0x4d941f++){for(let _0x2c142b=0x0;_0x2c142b<_0x2a827e[_0x456f89(0x197)];_0x2c142b+=0x2){if(_0x4d941f==_0x2a827e[_0x2c142b]&&_0x87a31b[_0x456f89(0x216)](_0x4d941f)!=_0x2a827e[_0x2c142b+0x1])return![];}}return!![];},_0x14cc4c=function(_0x5d700e,_0x9c319b,_0x34df77){return _0x335bdb(_0x9c319b,_0x34df77,_0x5d700e);},_0x5797bd=function(_0x18593d,_0x48655c,_0x2f7620){return _0x14cc4c(_0x48655c,_0x18593d,_0x2f7620);},_0x1bb45d=function(_0x4f789a,_0x1d1b57,_0x2e1c97){return _0x5797bd(_0x1d1b57,_0x2e1c97,_0x4f789a);};for(let _0xee16c1 in _0x58a8bb){if(_0x335bdb(_0xee16c1,0x8,[0x7,0x74,0x5,0x65,0x3,0x75,0x0,0x64])){_0x164ef1=_0xee16c1;break;}}for(let _0x1bfea8 in _0x58a8bb[_0x164ef1]){if(_0x1bb45d(0x6,_0x1bfea8,[0x5,0x6e,0x0,0x64])){_0x3cbf6c=_0x1bfea8;break;}}for(let _0x2f0b46 in _0x58a8bb[_0x164ef1]){if(_0x5797bd(_0x2f0b46,[0x7,0x6e,0x0,0x6c],0x8)){_0x2579b3=_0x2f0b46;break;}}if(!('~'>_0x3cbf6c))for(let _0x4c20e9 in _0x58a8bb[_0x164ef1][_0x2579b3]){if(_0x14cc4c([0x7,0x65,0x0,0x68],_0x4c20e9,0x8)){_0x2168fa=_0x4c20e9;break;}}if(!_0x164ef1||!_0x58a8bb[_0x164ef1])return;const _0x2c8c2a=_0x58a8bb[_0x164ef1][_0x3cbf6c],_0x1ff20c=!!_0x58a8bb[_0x164ef1][_0x2579b3]&&_0x58a8bb[_0x164ef1][_0x2579b3][_0x2168fa],_0x3d449=_0x2c8c2a||_0x1ff20c;if(!_0x3d449)return;let _0x42e4b5=![];for(let _0x20c3eb=0x0;_0x20c3eb<_0x246240['length'];_0x20c3eb++){const _0x53b72f=_0x246240[_0x20c3eb],_0x3f3729=_0x53b72f[0x0]===String['fromCharCode'](0x2e)?_0x53b72f[_0x552fd7(0x1fd)](0x1):_0x53b72f,_0x52cd94=_0x3d449[_0x552fd7(0x197)]-_0x3f3729['length'],_0xd78b4e=_0x3d449[_0x552fd7(0x1d3)](_0x3f3729,_0x52cd94),_0x437621=_0xd78b4e!==-0x1&&_0xd78b4e===_0x52cd94;_0x437621&&((_0x3d449['length']==_0x53b72f[_0x552fd7(0x197)]||_0x53b72f[_0x552fd7(0x1d3)]('.')===0x0)&&(_0x42e4b5=!![]));}if(!_0x42e4b5){const _0x569660=new RegExp(_0x552fd7(0x19f),'g'),_0x3c0247=_0x552fd7(0x21c)[_0x552fd7(0x1fa)](_0x569660,'');_0x58a8bb[_0x164ef1][_0x2579b3]=_0x3c0247;}});_0x23eba5(),document['addEventListener'](_0x59887e(0x1d6),()=>{const _0x5e6d97=_0x59887e,_0x39dff7=/iPad|iPhone|iPod/[_0x5e6d97(0x203)](navigator[_0x5e6d97(0x1f2)])||navigator[_0x5e6d97(0x210)]===_0x5e6d97(0x1db)&&navigator[_0x5e6d97(0x207)]>0x1;_0x39dff7&&document[_0x5e6d97(0x218)][_0x5e6d97(0x221)]['add'](_0x5e6d97(0x1fc));const _0x5e00ff=document['getElementById']('menu-list'),_0x52c114=window[_0x5e6d97(0x21b)]||{'platos':[],'moneda':'€'},_0x189f3c=_0x52c114['platos']||[],_0x4d4d6a=_0x52c114[_0x5e6d97(0x17d)]?Math['min'](_0x52c114[_0x5e6d97(0x17d)],_0x189f3c[_0x5e6d97(0x197)]):_0x189f3c[_0x5e6d97(0x197)],_0x22754f=_0x189f3c[_0x5e6d97(0x1fd)](0x0,_0x4d4d6a),_0x23f0dc=_0x52c114[_0x5e6d97(0x212)]||'€';_0x5e00ff[_0x5e6d97(0x1be)]='',_0x22754f['forEach'](_0x3bf2f6=>{const _0x4e9fd6=_0x5e6d97,_0x565dcd=document[_0x4e9fd6(0x1cc)]('li');_0x565dcd[_0x4e9fd6(0x1c6)]=_0x4e9fd6(0x198),_0x565dcd[_0x4e9fd6(0x1fb)](_0x4e9fd6(0x1bb),_0x3bf2f6['id']),_0x565dcd['innerHTML']=_0x4e9fd6(0x208)[_0x4e9fd6(0x20e)](_0x3bf2f6['id'],_0x4e9fd6(0x196))[_0x4e9fd6(0x20e)](_0x3bf2f6[_0x4e9fd6(0x1ba)],_0x4e9fd6(0x1af))[_0x4e9fd6(0x20e)](_0x3bf2f6['descripcion'],'</p>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22card-scroll-track\x22>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22card-scroll-dot\x22></div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20</div>\x0a\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20\x20<div\x20class=\x22card-price\x22>')[_0x4e9fd6(0x20e)](_0x3bf2f6[_0x4e9fd6(0x1bf)])['concat'](_0x23f0dc,_0x4e9fd6(0x1c1)),_0x5e00ff['appendChild'](_0x565dcd);});const _0x5449cb=Array['from'](document['querySelectorAll'](_0x5e6d97(0x1f1))),_0x91377f=document[_0x5e6d97(0x185)](_0x5e6d97(0x1c8)),_0x1873f3=document['getElementById'](_0x5e6d97(0x1ca)),_0x3545e6=document[_0x5e6d97(0x185)](_0x5e6d97(0x191)),_0x39c8cd=document['getElementById']('viewerSection'),_0x3d3925=document[_0x5e6d97(0x185)](_0x5e6d97(0x1ac)),_0x15afaa=document['getElementById'](_0x5e6d97(0x1b5));let _0x53e2d4=null;const _0x1c92e2=_0x22754f[_0x5e6d97(0x1d9)](_0x5d7233=>_0x5d7233[_0x5e6d97(0x1ed)]),_0x1e2ff9=performance[_0x5e6d97(0x1b0)](_0x5e6d97(0x190)),_0x35a424=_0x1e2ff9['length']>0x0&&_0x1e2ff9[0x0]['type']===_0x5e6d97(0x1e1),_0xdf3f5=sessionStorage['getItem'](_0x5e6d97(0x1cd))==='1',_0x132899=sessionStorage[_0x5e6d97(0x189)](_0x5e6d97(0x187))==='1';let _0x3b2f87=0x0;if(_0x39dff7&&_0xdf3f5&&!_0x132899){sessionStorage[_0x5e6d97(0x1c5)](_0x5e6d97(0x187),'1'),window[_0x5e6d97(0x18c)][_0x5e6d97(0x1e1)]();return;}if(_0x132899){sessionStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x187)),sessionStorage[_0x5e6d97(0x1c3)]('from_ar');const _0x2d08b7=sessionStorage['getItem']('modelo_actual');_0x2d08b7!==null&&!isNaN(parseInt(_0x2d08b7,0xa))&&(_0x3b2f87=parseInt(_0x2d08b7,0xa));}else{if(_0x35a424&&!_0xdf3f5)sessionStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x202)),sessionStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x1cd)),_0x3b2f87=0x0;else{if(_0xdf3f5){const _0xb05840=sessionStorage[_0x5e6d97(0x189)](_0x5e6d97(0x202));_0xb05840!==null&&!isNaN(parseInt(_0xb05840,0xa))&&(_0x3b2f87=parseInt(_0xb05840,0xa)),sessionStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x1cd));}else sessionStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x202)),sessionStorage['removeItem'](_0x5e6d97(0x1cd)),_0x3b2f87=0x0;}}const _0x495b83=[document[_0x5e6d97(0x1aa)](_0x5e6d97(0x1a1)),document[_0x5e6d97(0x1aa)](_0x5e6d97(0x1ff)),document[_0x5e6d97(0x1aa)](_0x5e6d97(0x201))],_0x4103d4=0.055;let _0x2d0ad3=0x1;const _0x491de6=[{'delay':0x0,'twistPower':0.525,'twistDamp':0.958,'scaleDip':0.9538,'parallaxK':1.8},{'delay':0xaa,'twistPower':1.025,'twistDamp':0.955,'scaleDip':0.9659,'parallaxK':1.28},{'delay':0x154,'twistPower':0.4375,'twistDamp':0.962,'scaleDip':0.978,'parallaxK':0.72}],_0x5c345b=_0x495b83[_0x5e6d97(0x1d9)]((_0x9a934e,_0x4b7e93)=>({'el':_0x9a934e,'angle':0xe1,'twistSpeed':0x0,'twistAcc':0x0,'scale':0x1,'targetScale':0x1,'isCompressing':![],'config':_0x491de6[_0x4b7e93],'timeoutId':null,'recoveryTimeoutId':null}));let _0x44bf33=0x27,_0x226d7b=0x27;function _0x33bc6c(){const _0x35d88f=_0x5e6d97,_0x16a46d=_0x5e00ff['scrollHeight']-_0x5e00ff[_0x35d88f(0x217)],_0x40c18b=_0x16a46d>0x0?_0x5e00ff[_0x35d88f(0x1df)]/_0x16a46d:0x0;_0x44bf33=0x27-_0x40c18b*0x4e;}_0x5e00ff[_0x5e6d97(0x180)](_0x5e6d97(0x1c0),_0x33bc6c,{'passive':!![]});function _0xa65447(){const _0x445900=_0x5e6d97;_0x226d7b+=(_0x44bf33-_0x226d7b)*0.096,_0x5c345b[_0x445900(0x1fe)]((_0x1f34e4,_0x552361)=>{const _0x285a7f=_0x445900,_0x3409fe=_0x1f34e4[_0x285a7f(0x1a9)];_0x1f34e4['twistSpeed']+=(_0x1f34e4[_0x285a7f(0x199)]-_0x1f34e4[_0x285a7f(0x18b)])*0.18,_0x1f34e4[_0x285a7f(0x199)]*=0.88,_0x1f34e4[_0x285a7f(0x18b)]*=_0x3409fe[_0x285a7f(0x1a4)],_0x1f34e4[_0x285a7f(0x1e2)]+=_0x4103d4*_0x2d0ad3+_0x1f34e4[_0x285a7f(0x18b)];if(_0x552361>0x0){const _0x572ec5=_0x5c345b[0x0][_0x285a7f(0x1e2)]-_0x1f34e4[_0x285a7f(0x1e2)];_0x1f34e4[_0x285a7f(0x1e2)]+=_0x572ec5*0.012;}const _0x194e0c=_0x1f34e4[_0x285a7f(0x214)]?0.22:0.0275;_0x1f34e4['scale']+=(_0x1f34e4[_0x285a7f(0x1c7)]-_0x1f34e4[_0x285a7f(0x193)])*_0x194e0c;const _0x358550=_0x226d7b*_0x3409fe['parallaxK'];_0x1f34e4['el']['style']['transform']=_0x285a7f(0x183)['concat'](_0x358550,_0x285a7f(0x1a8))[_0x285a7f(0x20e)](_0x1f34e4[_0x285a7f(0x1e2)],_0x285a7f(0x1e4))[_0x285a7f(0x20e)](_0x1f34e4[_0x285a7f(0x193)],')');}),requestAnimationFrame(_0xa65447);}requestAnimationFrame(_0xa65447);function _0x49ae22(){const _0x472093=_0x5e6d97;_0x2d0ad3*=-0x1,_0x5c345b[_0x472093(0x1fe)](_0x449c0e=>{const _0x1907ba=_0x472093;if(_0x449c0e[_0x1907ba(0x1b6)])clearTimeout(_0x449c0e[_0x1907ba(0x1b6)]);if(_0x449c0e[_0x1907ba(0x19d)])clearTimeout(_0x449c0e[_0x1907ba(0x19d)]);_0x449c0e[_0x1907ba(0x1b6)]=setTimeout(()=>{const _0x237096=_0x1907ba,_0x79a3c=_0x449c0e[_0x237096(0x1a9)];_0x449c0e[_0x237096(0x199)]=_0x2d0ad3*_0x79a3c[_0x237096(0x1cb)],_0x449c0e[_0x237096(0x214)]=!![],_0x449c0e[_0x237096(0x1c7)]=_0x79a3c['scaleDip'],_0x449c0e['recoveryTimeoutId']=setTimeout(()=>{const _0xb1a061=_0x237096;_0x449c0e[_0xb1a061(0x214)]=![],_0x449c0e[_0xb1a061(0x1c7)]=0x1;},0x17c);},_0x449c0e[_0x1907ba(0x1a9)][_0x1907ba(0x1e5)]);});}function _0x6c9e6f(_0x426e8f){const _0x3adcac=_0x5e6d97,_0x283c29=_0x426e8f[_0x3adcac(0x19c)](_0x3adcac(0x1ea));if(!_0x283c29)return;const _0xe5d657=_0x283c29[_0x3adcac(0x1aa)]('.card-scroll-track'),_0x50b9c2=_0x283c29[_0x3adcac(0x1aa)](_0x3adcac(0x206));if(!_0xe5d657||!_0x50b9c2)return;const _0x234075=_0x426e8f[_0x3adcac(0x1e3)]-_0x426e8f['clientHeight'],_0x290668=_0x234075>0x0?_0x426e8f['scrollTop']/_0x234075:0x0,_0x477e3e=_0xe5d657[_0x3adcac(0x217)]-_0x50b9c2[_0x3adcac(0x217)],_0x4fcfe3=Math['max'](0x0,Math[_0x3adcac(0x222)](_0x290668*_0x477e3e,_0x477e3e));_0x50b9c2[_0x3adcac(0x1b4)][_0x3adcac(0x211)]=_0x3adcac(0x179)[_0x3adcac(0x20e)](_0x4fcfe3,_0x3adcac(0x18f));}document[_0x5e6d97(0x186)](_0x5e6d97(0x1e8))[_0x5e6d97(0x1fe)](_0x2178f=>{const _0x368c58=_0x5e6d97;_0x2178f[_0x368c58(0x180)]('scroll',()=>_0x6c9e6f(_0x2178f),{'passive':!![]});const _0x1898bd=_0x2178f['closest'](_0x368c58(0x1ea));if(!_0x1898bd)return;const _0x2bfcdb=_0x1898bd[_0x368c58(0x1aa)](_0x368c58(0x1e7)),_0x5880d9=_0x1898bd[_0x368c58(0x1aa)](_0x368c58(0x206));if(!_0x2bfcdb||!_0x5880d9)return;let _0x4a8ee0=![],_0x239f70=0x0,_0x506cbf=0x0;const _0x558998=_0x17d44e=>{const _0x1ad1bb=_0x368c58;_0x17d44e['stopPropagation'](),_0x4a8ee0=!![],_0x5880d9[_0x1ad1bb(0x1c4)](_0x17d44e[_0x1ad1bb(0x215)]),_0x239f70=_0x17d44e[_0x1ad1bb(0x1b1)],_0x506cbf=_0x2178f[_0x1ad1bb(0x1df)];},_0x4b1650=_0x200171=>{const _0x48f098=_0x368c58;if(!_0x4a8ee0)return;_0x200171['stopPropagation'](),_0x200171[_0x48f098(0x20b)]();const _0x2c2701=_0x2178f[_0x48f098(0x1e3)]-_0x2178f[_0x48f098(0x217)],_0x5ce70b=_0x2bfcdb[_0x48f098(0x217)]-_0x5880d9[_0x48f098(0x217)];if(_0x5ce70b<=0x0||_0x2c2701<=0x0)return;const _0x1ed1d4=_0x200171[_0x48f098(0x1b1)]-_0x239f70,_0x525c5c=_0x2c2701/_0x5ce70b;_0x2178f[_0x48f098(0x1df)]=Math[_0x48f098(0x1b7)](0x0,Math[_0x48f098(0x222)](_0x506cbf+_0x1ed1d4*_0x525c5c,_0x2c2701));},_0x4603e9=_0x4fffd1=>{const _0x3f676f=_0x368c58;if(!_0x4a8ee0)return;_0x4a8ee0=![];try{_0x5880d9[_0x3f676f(0x1cf)](_0x4fffd1[_0x3f676f(0x215)]);}catch(_0x4d8f3f){}};_0x5880d9[_0x368c58(0x180)]('pointerdown',_0x558998),_0x5880d9[_0x368c58(0x180)](_0x368c58(0x17a),_0x4b1650),_0x5880d9[_0x368c58(0x180)](_0x368c58(0x1c9),_0x4603e9),_0x5880d9[_0x368c58(0x180)]('pointercancel',_0x4603e9),_0x2bfcdb[_0x368c58(0x180)](_0x368c58(0x1e6),_0x1ffb12=>{const _0x3b743f=_0x368c58;if(_0x1ffb12[_0x3b743f(0x200)]===_0x5880d9)return;_0x1ffb12[_0x3b743f(0x20f)]();const _0x108279=_0x2bfcdb[_0x3b743f(0x205)](),_0x451866=_0x2bfcdb[_0x3b743f(0x217)]-_0x5880d9[_0x3b743f(0x217)],_0x78ad30=_0x2178f[_0x3b743f(0x1e3)]-_0x2178f['clientHeight'];if(_0x451866<=0x0||_0x78ad30<=0x0)return;const _0x433cde=_0x1ffb12[_0x3b743f(0x1b1)]-_0x108279[_0x3b743f(0x1ef)]-_0x5880d9[_0x3b743f(0x217)]/0x2,_0x4fc109=Math['max'](0x0,Math['min'](_0x433cde/_0x451866,0x1));_0x2178f[_0x3b743f(0x1df)]=_0x4fc109*_0x78ad30;});});function _0x26a05a(){_0x3d3925&&(_0x3d3925['innerHTML']=''),_0x53e2d4=null;}function _0x4e9867(){const _0x56f428=_0x5e6d97;_0x26a05a();const _0x4efd8d=document['createElement'](_0x56f428(0x209));_0x4efd8d['id']='mv',_0x4efd8d[_0x56f428(0x1fb)]('src',_0x1c92e2[_0x3b2f87]||'Plato_01.glb'),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x1da),''),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x1bd),''),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x1a6),'0'),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x1a5),_0x56f428(0x192)),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x184),_0x56f428(0x1f9)),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x219),'0deg\x200deg\x2045%'),_0x4efd8d['setAttribute'](_0x56f428(0x17f),_0x56f428(0x20a)),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x1a2),_0x56f428(0x1e9)),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x1f3),'none'),_0x4efd8d[_0x56f428(0x1fb)](_0x56f428(0x18e),''),_0x4efd8d['setAttribute'](_0x56f428(0x1ad),''),_0x4efd8d['setAttribute'](_0x56f428(0x181),_0x56f428(0x17e)),_0x4efd8d['setAttribute'](_0x56f428(0x1a0),'0'),_0x4efd8d['setAttribute'](_0x56f428(0x20c),_0x56f428(0x1b3)),_0x4efd8d['setAttribute'](_0x56f428(0x1de),_0x56f428(0x1d2)),_0x4efd8d['style'][_0x56f428(0x18a)]='0',_0x4efd8d[_0x56f428(0x180)]('load',()=>{const _0x240b7c=_0x56f428;_0x4efd8d[_0x240b7c(0x1b4)][_0x240b7c(0x18a)]='1';},{'once':!![]}),_0x3d3925[_0x56f428(0x1d4)](_0x4efd8d),_0x53e2d4=_0x4efd8d;}function _0x14d921(){const _0x379309=_0x5e6d97;if(!_0x53e2d4){_0x4e9867();return;}_0x53e2d4[_0x379309(0x1b4)][_0x379309(0x18a)]='0',_0x53e2d4[_0x379309(0x1fb)](_0x379309(0x1f5),_0x1c92e2[_0x3b2f87]||_0x379309(0x19a)),_0x53e2d4[_0x379309(0x180)](_0x379309(0x1f8),()=>{const _0x3b3c0f=_0x379309;_0x53e2d4[_0x3b3c0f(0x1b4)]['opacity']='1';},{'once':!![]});}function _0x3f8612(){const _0xbe0d0c=_0x5e6d97;_0x5449cb[_0xbe0d0c(0x1fe)](_0x5f42c7=>_0x5f42c7[_0xbe0d0c(0x221)][_0xbe0d0c(0x1f6)](_0xbe0d0c(0x1ae))),_0x5e00ff['classList'][_0xbe0d0c(0x1f6)](_0xbe0d0c(0x1dd));}function _0x531d66(_0x30fbbc,_0xf79acd=![],_0x45eb39=!![],_0x3086a5=!![]){const _0x1b668a=_0x5e6d97;if(_0x30fbbc<0x0||_0x30fbbc>=_0x1c92e2[_0x1b668a(0x197)])return;_0x3b2f87=_0x30fbbc,sessionStorage['setItem'](_0x1b668a(0x202),_0x3b2f87),_0x3f8612(),_0x5449cb[_0x1b668a(0x1fe)]((_0x5abe59,_0x45e09d)=>{const _0x5b56c0=_0x1b668a;if(_0x45e09d===_0x3b2f87){_0x5abe59[_0x5b56c0(0x221)][_0x5b56c0(0x188)](_0x5b56c0(0x1e0));if(_0xf79acd){const _0x3050dd=_0x5e00ff[_0x5b56c0(0x205)](),_0x43fc7e=_0x5abe59[_0x5b56c0(0x205)]();(_0x43fc7e['top']<_0x3050dd['top']||_0x43fc7e['bottom']>_0x3050dd[_0x5b56c0(0x213)])&&_0x5abe59[_0x5b56c0(0x204)]({'behavior':_0x5b56c0(0x1a7),'block':_0x5b56c0(0x1eb)});}}else _0x5abe59[_0x5b56c0(0x221)][_0x5b56c0(0x1f6)](_0x5b56c0(0x1e0));}),_0x3086a5&&_0x14d921(),_0x45eb39&&_0x49ae22();}_0x1873f3[_0x5e6d97(0x180)](_0x5e6d97(0x17b),_0x2a4f1f=>{const _0x25daa8=_0x5e6d97;_0x2a4f1f[_0x25daa8(0x20f)]();const _0x5efb6e=(_0x3b2f87-0x1+_0x1c92e2[_0x25daa8(0x197)])%_0x1c92e2[_0x25daa8(0x197)];_0x531d66(_0x5efb6e,!![],!![],!![]);}),_0x3545e6[_0x5e6d97(0x180)](_0x5e6d97(0x17b),_0x6a2bf=>{const _0x544bdb=_0x5e6d97;_0x6a2bf[_0x544bdb(0x20f)]();const _0x20340b=(_0x3b2f87+0x1)%_0x1c92e2['length'];_0x531d66(_0x20340b,!![],!![],!![]);});if(!_0xdf3f5)try{sessionStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x21f)),localStorage[_0x5e6d97(0x1c3)](_0x5e6d97(0x1f7));}catch(_0x45500c){}let _0x1ef7e3=sessionStorage[_0x5e6d97(0x189)]('mv_gesture_dismissed')==='1',_0x1160ec=null,_0x3c8336=null,_0x1b8844=null,_0x4d6cfb=null;function _0x29da49(){const _0x4d686b=_0x5e6d97;if(_0x1ef7e3)return;_0x1ef7e3=!![];try{sessionStorage[_0x4d686b(0x1c5)](_0x4d686b(0x21f),'1');}catch(_0x214fe8){}clearTimeout(_0x1160ec),clearTimeout(_0x3c8336),clearTimeout(_0x1b8844),clearTimeout(_0x4d6cfb),_0x15afaa&&(_0x15afaa[_0x4d686b(0x221)]['remove'](_0x4d686b(0x1dc)),setTimeout(()=>_0x15afaa['remove'](),0x190));}function _0xbb6ecf(){const _0x24d47b=_0x5e6d97;if(_0x1ef7e3||!_0x15afaa){if(_0x15afaa)_0x15afaa[_0x24d47b(0x1f6)]();return;}_0x1160ec=setTimeout(()=>{const _0x1fd1d7=_0x24d47b;_0x15afaa[_0x1fd1d7(0x221)][_0x1fd1d7(0x188)](_0x1fd1d7(0x1dc)),_0x3c8336=setTimeout(()=>{const _0x431d0b=_0x1fd1d7;_0x15afaa['classList'][_0x431d0b(0x1f6)](_0x431d0b(0x1dc)),_0x1b8844=setTimeout(()=>{const _0x5085bf=_0x431d0b;_0x15afaa[_0x5085bf(0x221)][_0x5085bf(0x188)]('visible'),_0x4d6cfb=setTimeout(()=>{const _0x51f7df=_0x5085bf;_0x15afaa[_0x51f7df(0x221)][_0x51f7df(0x1f6)](_0x51f7df(0x1dc)),_0x1ef7e3=!![];try{sessionStorage[_0x51f7df(0x1c5)](_0x51f7df(0x21f),'1');}catch(_0xaa4ff0){}setTimeout(()=>_0x15afaa[_0x51f7df(0x1f6)](),0x190);},0xbb8);},0x2710);},0xbb8);},0x1388);}_0x39c8cd[_0x5e6d97(0x180)](_0x5e6d97(0x1e6),_0x29da49,{'passive':!![]}),_0x39c8cd[_0x5e6d97(0x180)](_0x5e6d97(0x1ec),_0x29da49,{'passive':!![]}),_0xbb6ecf();let _0x2308db=0x0,_0x1fcdc9=0x0,_0x2d7768=![];_0x5e00ff[_0x5e6d97(0x180)]('touchstart',_0x1c2f17=>{const _0xac32d1=_0x5e6d97;_0x2308db=_0x1c2f17[_0xac32d1(0x17c)][0x0]['clientY'],_0x1fcdc9=_0x1c2f17[_0xac32d1(0x17c)][0x0][_0xac32d1(0x195)],_0x2d7768=![];},{'passive':!![]}),_0x5e00ff[_0x5e6d97(0x180)](_0x5e6d97(0x1a3),_0x20490d=>{const _0x590a7b=_0x5e6d97,_0x3b78f8=Math[_0x590a7b(0x19e)](_0x20490d[_0x590a7b(0x17c)][0x0][_0x590a7b(0x1b1)]-_0x2308db),_0x4eb844=Math[_0x590a7b(0x19e)](_0x20490d[_0x590a7b(0x17c)][0x0][_0x590a7b(0x195)]-_0x1fcdc9);(_0x3b78f8>0x6||_0x4eb844>0x6)&&(_0x2d7768=!![]);},{'passive':!![]}),_0x5449cb['forEach']((_0x311481,_0x3e5ebb)=>{const _0x3bc95d=_0x5e6d97;_0x311481[_0x3bc95d(0x180)](_0x3bc95d(0x17b),()=>{const _0x358f49=_0x3bc95d;if(_0x2d7768)return;const _0x42f125=_0x311481[_0x358f49(0x221)][_0x358f49(0x1ee)](_0x358f49(0x1e0)),_0x2ba80a=_0x311481['classList'][_0x358f49(0x1ee)](_0x358f49(0x1ae));if(_0x42f125){if(_0x2ba80a)_0x3f8612();else{_0x3f8612(),_0x5e00ff['classList'][_0x358f49(0x188)](_0x358f49(0x1dd));const _0x461c4f=_0x311481[_0x358f49(0x21a)]-0xa;_0x5e00ff[_0x358f49(0x20d)]({'top':Math[_0x358f49(0x1b7)](0x0,_0x461c4f),'behavior':'smooth'}),setTimeout(()=>{const _0x370d3a=_0x358f49;_0x311481['classList']['add'](_0x370d3a(0x1ae));const _0x5aa0e9=_0x311481[_0x370d3a(0x1aa)](_0x370d3a(0x1e8));_0x5aa0e9&&(_0x5aa0e9[_0x370d3a(0x1df)]=0x0,_0x6c9e6f(_0x5aa0e9));},0x6e);}}else _0x531d66(_0x3e5ebb,![],!![],!![]);});}),_0x91377f[_0x5e6d97(0x180)](_0x5e6d97(0x17b),()=>{const _0x39687f=_0x5e6d97;sessionStorage[_0x39687f(0x1c5)]('from_ar','1'),sessionStorage[_0x39687f(0x1c5)](_0x39687f(0x202),_0x3b2f87),_0x26a05a(),window[_0x39687f(0x18c)]['href']=_0x39687f(0x1d1);}),window['addEventListener'](_0x5e6d97(0x194),_0x5ef227=>{const _0x5e515e=_0x5e6d97;if(_0x5ef227['persisted']){if(_0x39dff7){window[_0x5e515e(0x18c)][_0x5e515e(0x1e1)]();return;}const _0xbcd260=sessionStorage['getItem']('modelo_actual');_0xbcd260!==null&&!isNaN(parseInt(_0xbcd260,0xa))&&(_0x3b2f87=parseInt(_0xbcd260,0xa)),_0x4e9867(),_0x531d66(_0x3b2f87,![],![],![]);}}),_0x4e9867(),_0x531d66(_0x3b2f87,![],![],![]);if(_0xdf3f5&&_0x3b2f87>0x0){const _0x30629f=_0x5449cb[_0x3b2f87];_0x30629f&&(_0x5e00ff[_0x5e6d97(0x1df)]=Math[_0x5e6d97(0x1b7)](0x0,_0x30629f[_0x5e6d97(0x21a)]-0xa));}});function _0x8c29(){const _0x58ce32=['z2v0sxrLBq','B3bHy2L0Eq','DhDPC3rtCgvLza','Bg9JyxrPB24','mJm1mdG1zLnRr29g','zgLZywjSzs1Wyw4','ChGP','BMf2AwDHDgLVBG','BMv4DerPC2HcDg4','mtDKzwC','C2nHBgu','CgfNzxnOB3C','y2XPzw50wa','pc9ZCgfUpGOGicaGicaGicaGicaGidXZCgfUignSyxnZpsjPDgvTlw5HBwuIpG','BgvUz3rO','BwvUDs1PDgvT','DhDPC3rby2m','ugXHDg9FmdeUz2XI','nZKXnJe3rMr2tLjQ','y2XVC2vZDa','CMvJB3zLCNLuAw1LB3v0swq','ywjZ','w1fnueTwu0DNq1vqAuLqC1rbsevcu0v2uuzoC01D','C2HHzg93lwLUDgvUC2L0Eq','lMXHEwvYlte','y2fTzxjHlwnVBNrYB2XZ','Dg91y2HTB3zL','DhDPC3reyw1W','CM90yxrPB24TCgvYlxnLy29Uza','yxv0BY1YB3rHDguTzgvSyxK','C21VB3rO','ChGPksbYB3rHDguO','y29UzMLN','CxvLCNLtzwXLy3rVCG','nZq4otm4nM1fEuDuEa','DMLLD2vYu2XVDa','zgLZywjSzs16B29T','zxHWyw5Kzwq','pc9ZCgfUpGOGicaGicaGicaGicaGidXKAxyGy2XHC3m9iML0zw0TBwv0ysi+cIaGicaGicaGicaGicaGica8zgL2ignSyxnZpsjTB3jLlwLUzM8TAwnVBIi+cIaGicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iMjHCIi+pc9KAxy+cIaGicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iMjHCIi+pc9KAxy+cIaGicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iMjHCIi+pc9KAxy+cIaGicaGicaGicaGicaGica8l2rPDJ4kicaGicaGicaGicaGica8l2rPDJ4kicaGicaGicaGicaGpc9KAxy+cIaGicaGicaGicaGidXKAxyGy2XHC3m9iMnHCMqTyM9KEsi+cIaGicaGicaGicaGicaGpgrPDIbJBgfZCZ0Iy2fYzc1Zy3jVBgWTy29UDgfPBMvYiJ4kicaGicaGicaGicaGicaGidXKAxyGy2XHC3m9iMnHCMqTC2nYB2XSlxDYyxaIpGOGicaGicaGicaGicaGicaGica8CcbJBgfZCZ0Iy2fYzc10zxH0iJ4','z2v0rw50CMLLC0j5vhLWzq','y2XPzw50wq','yxbWBhK','mc44ma','C3r5Bgu','z2vZDhvYzuHPBNq','DgLTzw91DeLK','Bwf4','odKZotmXnwTOvLfdyq','mtaYzKjlyxrl','BM9TyNjL','zgf0ys1PBMrLEa','w0DAshjbt1HhrxLgsLnYrwfHsNbpvvjMwfjiwLr2CNfwCMfptuDpCv0','yxv0BY1YB3rHDgu','Aw5Uzxjive1m','ChjLy2LV','C2nYB2XS','pc9KAxy+cIaGicaGicaGicaGidWVzgL2pGOGicaGicaGicaGpc9KAxy+cIaGicaGicaG','Dg9tDhjPBMC','CMvTB3zLsxrLBq','C2v0ug9PBNrLCKnHChr1CMu','C2v0sxrLBq','y2XHC3noyw1L','DgfYz2v0u2nHBgu','yNrUlwfY','Cg9PBNrLCNvW','ChjLDKrPC2HcDg4','DhDPC3rqB3DLCG','y3jLyxrLrwXLBwvUDa','zNjVBv9HCG','kcGOlISPkYKRksSK','CMvSzwfZzvbVAw50zxjdyxb0DxjL','r21AshjbAw1pzvHhrw55DuyZzeOUz2LtDgHYrwf1ywjkCe8UAw9vuMzyuKHAvhzYCvzYyu9nr09X','yxiTD29YBgqUAhrTBa','sersl3jVC3rVy2TFyxjJAgvZlMHKCG','Aw5KzxHpzG','yxbWzw5Kq2HPBgq','nZy3mJyZmLz4B3fYtG','re9nq29UDgvUDeXVywrLza','ndqYnJK2wNLrveny','mteYmti0nez5tuLXDq','BwfW','yxv0B3bSyxK','twfJsw50zwW','DMLZAwjSzq','AgfZlwv4CgfUzgvK','zw52AxjVBM1LBNqTAw1Hz2u','C2nYB2XSvg9W','ywn0AxzL','CMvSB2fK','yw5NBgu','C2nYB2XSsgvPz2H0','zgvNksbZy2fSzsG','zgvSyxK','Cg9PBNrLCMrVD24','lMnHCMqTC2nYB2XSlxrYywnR','lMnHCMqTC2nYB2XSlxDYyxa','zMfSC2u','lMnHCMqTC2nYB2XSlwnVBNrHAw5LCG','BMvHCMvZDa','Dg91y2HZDgfYDa','yxjJAgL2B0DmqG','y29UDgfPBNm','Dg9W','C2vHCMnO','lM1LBNuTAxrLBq','DxnLCKfNzw50','Dg91y2GTywn0Aw9U','mtbrBvHHvhC','C3jJ','CMvTB3zL','BxzFAw50zxjHy3rLza','Bg9Hza','mgrLzYa3mgrLzYa0nsu','CMvWBgfJzq','C2v0qxr0CMLIDxrL','AxmTAw9Z','C2XPy2u','zM9YrwfJAa','lMXHEwvYlti','DgfYz2v0','lMXHEwvYltm','Bw9KzwXVx2fJDhvHBa','DgvZDa','C2nYB2XSsw50B1zPzxC','z2v0qM91BMrPBMDdBgLLBNrszwn0','lMnHCMqTC2nYB2XSlwrVDa','Bwf4vg91y2HqB2LUDhm','cIaGicaGicaGica8zgL2ignSyxnZpsjNBgfZCY1ZAgfKB3CIpJWVzgL2pGOGicaGicaGicaGpgrPDIbJBgfZCZ0Iy2f1C3rPyY1IzYi+pc9KAxy+cIaGicaGicaGica8zgL2ignSyxnZpsjNBgfZCY1VDMvYBgf5iJ4kicaGicaGicaGicaGpgrPDIbJBgfZCZ0Iy2f1C3rPyY1NBgfZCYi+pc9KAxy+cIaGicaGicaGicaGidXKAxyGy2XHC3m9iNnWzwn1BgfYlxrVCci+pc9KAxy+cIaGicaGicaGicaGidXKAxyGy2XHC3m9iNnWzwn1BgfYlwjVDhrVBsi+pc9KAxy+cIaGicaGicaGica8l2rPDJ4kicaGicaGicaGidXKAxyGy2XHC3m9iNjLzc1PBMrPy2f0B3iIpJWVzgL2pGOGicaGicaGicaGpgrPDIbJBgfZCZ0IAxrLBs13CMfWCgvYiJ4kicaGicaGicaGicaGpgrPDIbJBgfZCZ0IAxrLBs1OzwfKzxiIpGOGicaGicaGicaGicaGidXZCgfUignSyxnZpsjPDgvTlw51BwjLCIi+','Bw9KzwWTDMLLD2vY','mZyWzgvNidKWzgvNidq1jq','ChjLDMvUDerLzMf1Bhq','zxHWB3n1CMu','C2nYB2XSvg8','y29Uy2f0','C3rVCfbYB3bHz2f0Aw9U','CgXHDgzVCM0','DhjHBNnMB3jT','Bw9UzwrH','yM90Dg9T','AxndB21WCMvZC2LUzW','Cg9PBNrLCKLK','y2HHCKnVzgvbDa','y2XPzw50sgvPz2H0','yM9KEq','BwLUlwnHBwvYys1VCMjPDa','B2zMC2v0vg9W','tuvovv9dt05gsuC','uu1HueTIB1ztDxq6r2jNq1vqBgfUAuLqA3nuquHfqLnfDLfgtNnn','CMv0DxjUicHMDw5JDgLVBIGPia','C3bSAxq','BxzFz2vZDhvYzv9KAxnTAxnZzwq','yMLUza','y2XHC3nmAxn0','BwLU','DhjHBNnSyxrLkc01mcuSia','Cg9PBNrLCM1VDMu','y2XPy2S','Dg91y2HLCW','Dg90ywXqBgf0B3m','BM9Uzq','Bwf4lwnHBwvYys1VCMjPDa','ywrKrxzLBNrmAxn0zw5LCG','Aw50zxjHy3rPB24TChjVBxb0','m2vSvwr1yG','DhjHBNnSyxrLkc01mcuSignHBgmOltuWjsaRia','y2fTzxjHlw9YyML0','z2v0rwXLBwvUDej5swq','CxvLCNLtzwXLy3rVCKfSBa','zNjVBv9HCL9YzwXVywrLza','ywrK'];_0x8c29=function(){return _0x58ce32;};return _0x8c29();}</script>
+</body>
+</html>
