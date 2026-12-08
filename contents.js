@@ -1,9 +1,9 @@
-// Versión: 9th_Design v5.52 (New order and descriptions - Centralized Content & Menu Data with Better Smoke Control
+// Versión: 9th_Design v5.55 (contents para Sample - 17 platos - New order and descriptions - Centralized Content & Menu Data with Better Smoke Control
 window.MENU_CONFIG = {
   // Configuración general del establecimiento
   restaurante: "9th_Design",
   moneda: "€",
-  totalPlatos: 12,
+  totalPlatos: 17,
 
   // Listado maestro de platos gastronómicos y modelos 3D asociados
   platos: [
@@ -126,6 +126,56 @@ window.MENU_CONFIG = {
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
       descripcion: "Tartar de langostinos de Sanlúcar marinados sobre una base de finas rodajas de pepino fresco, coronado con caviar Osetra y un sutil aderezo de cebollino y lima."
+    },
+    {
+      id: "13",
+      nombre: "Presa ibérica con setas",
+      precio: "18",
+      archivoGLB: "Plato_13.glb",
+      humo: true, // Plato frío: sin humo
+      humoAncho: 20, // ancho en cm (si se omite, usa 20)
+      humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      descripcion: "Corte glaseado a baja temperatura sobre base de trompetas de la muerte y jugo reducido, con lascas de Idiazábal y láminas de rábano encurtido."
+    },
+    {
+      id: "14",
+      nombre: "Presa ibérica con setas",
+      precio: "18",
+      archivoGLB: "Plato_14.glb",
+      humo: true, // Plato frío: sin humo
+      humoAncho: 20, // ancho en cm (si se omite, usa 20)
+      humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      descripcion: "Corte glaseado a baja temperatura sobre base de trompetas de la muerte y jugo reducido, con lascas de Idiazábal y láminas de rábano encurtido."
+    },
+    {
+      id: "15",
+      nombre: "Presa ibérica con setas",
+      precio: "18",
+      archivoGLB: "Plato_15.glb",
+      humo: true, // Plato frío: sin humo
+      humoAncho: 20, // ancho en cm (si se omite, usa 20)
+      humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      descripcion: "Corte glaseado a baja temperatura sobre base de trompetas de la muerte y jugo reducido, con lascas de Idiazábal y láminas de rábano encurtido."
+    },
+    {
+      id: "16",
+      nombre: "Presa ibérica con setas",
+      precio: "18",
+      archivoGLB: "Plato_16.glb",
+      humo: true, // Plato frío: sin humo
+      humoAncho: 20, // ancho en cm (si se omite, usa 20)
+      humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      descripcion: "Corte glaseado a baja temperatura sobre base de trompetas de la muerte y jugo reducido, con lascas de Idiazábal y láminas de rábano encurtido."
+    },
+    {
+      id: "17",
+      nombre: "Presa ibérica con setas",
+      precio: "18",
+      archivoGLB: "Plato_17.glb",
+      humo: true, // Plato frío: sin humo
+      humoAncho: 20, // ancho en cm (si se omite, usa 20)
+      humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      descripcion: "Corte glaseado a baja temperatura sobre base de trompetas de la muerte y jugo reducido, con lascas de Idiazábal y láminas de rábano encurtido."
     }
   ]
 };
