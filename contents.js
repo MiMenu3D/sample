@@ -1,4 +1,4 @@
-// Versión: 9th_Design v5.56 (contents para Sample - 16 platos - New order and descriptions - Centralized Content & Menu Data with Better Smoke Control
+// Versión: 9th_Design v6.09 (shadows control)
 window.MENU_CONFIG = {
   // Configuración general del establecimiento
   restaurante: "9th_Design",
@@ -15,6 +15,8 @@ window.MENU_CONFIG = {
       humo: true, // Plato frío: sin humo
       humoAncho: 22, // ancho en cm (si se omite, usa 20)
       humoAlto: 16,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -25,6 +27,8 @@ window.MENU_CONFIG = {
       humo: false, // Plato caliente: con humo
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -35,6 +39,8 @@ window.MENU_CONFIG = {
       humo: true, // Plato caliente: con humo
       humoAncho: 18, // ancho en cm (si se omite, usa 20)
       humoAlto: 12,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 0.8,
+      sombraCalado: 1.5,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -45,6 +51,8 @@ window.MENU_CONFIG = {
       humo: true,
       humoAncho: 18, // ancho en cm (si se omite, usa 20)
       humoAlto: 12,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 0.7,
+      sombraCalado: 2.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -55,6 +63,8 @@ window.MENU_CONFIG = {
       humo: false,
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -65,6 +75,8 @@ window.MENU_CONFIG = {
       humo: false, // Plato frío: sin humo
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -75,6 +87,8 @@ window.MENU_CONFIG = {
       humo: true,
       humoAncho: 21, // ancho en cm (si se omite, usa 20)
       humoAlto: 15,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -85,6 +99,8 @@ window.MENU_CONFIG = {
       humo: true, // Plato frío: sin humo
       humoAncho: 22, // ancho en cm (si se omite, usa 20)
       humoAlto: 16,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -95,6 +111,8 @@ window.MENU_CONFIG = {
       humo: true,
       humoAncho: 19, // ancho en cm (si se omite, usa 20)
       humoAlto: 12,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 0.7,
+      sombraCalado: 2.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -105,6 +123,8 @@ window.MENU_CONFIG = {
       humo: true,
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -115,6 +135,8 @@ window.MENU_CONFIG = {
       humo: true,
       humoAncho: 25, // ancho en cm (si se omite, usa 20)
       humoAlto: 17,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -125,6 +147,8 @@ window.MENU_CONFIG = {
       humo: false,
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -135,6 +159,8 @@ window.MENU_CONFIG = {
       humo: true, // Plato frío: sin humo
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 0.8,
+      sombraCalado: 1.7,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -145,6 +171,8 @@ window.MENU_CONFIG = {
       humo: false, // Plato frío: sin humo
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -155,6 +183,8 @@ window.MENU_CONFIG = {
       humo: true, // Plato frío: sin humo
       humoAncho: 18, // ancho en cm (si se omite, usa 20)
       humoAlto: 12,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     },
     {
@@ -165,6 +195,8 @@ window.MENU_CONFIG = {
       humo: false, // Plato frío: sin humo
       humoAncho: 20, // ancho en cm (si se omite, usa 20)
       humoAlto: 14,  // alto en cm  (si se omite, usa 14)
+      sombraOpacidad: 1.0,
+      sombraCalado: 1.0,
       descripcion: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer sit amet porttitor risus. Interdum et malesuada fames ac ante ipsum primis in faucibus."
     }
   ]
